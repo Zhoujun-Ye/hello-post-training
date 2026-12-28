@@ -11,11 +11,11 @@
 >
 > **Est. Time**: 45 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
-A two-token query finds the crucial clue. Eight tokens of reasoning follow. The final answer passes. **Which decision earned the reward, and which one gets most of the update weight?** These are different questions. Observation Masking chooses eligible tokens, advantage assignment gives them signed credit, and the reduction decides how that credit is weighted.
+Two attempts begin from the same workspace. In the first, a two-token query elicits a 100-token diagnostic. The agent then reasons for eight tokens and succeeds. In the second, it guesses in two tokens and fails. Only 12 of the 112 tokens following the prompts were sampled by the policy.
 
-Open a clean sandbox for the same issue. This time the agent skips the query, guesses in two tokens and fails. Put the transcripts side by side. Before reading either explanation, circle **the 12 tokens the policy actually wrote**.
+Even after the action mask excludes the diagnostic, the objective must specify how to distribute the successful attempt's credit. Averaging over tokens assigns more weight to the longer decision. Averaging over turns gives the query and the reasoning equal weight. Neither convention establishes which decision caused the success.
 
 ## 2. Visual Intuition & Worked Example
 
@@ -29,7 +29,7 @@ flowchart TD
     C --> E["Turn GSPO: 3 active turns"] --> G["Query vs reasoning mass: 1 : 1"]
 ```
 
-The centered advantages are $+1/2$ and $-1/2$. At the old policy, before discounting, sum the coefficients of the action log-probabilities within each turn. The 100-token log contributes to neither denominator.
+The mean reward is 0.5, so the centered advantages are $+1/2$ and $-1/2$. Evaluate the gradient at the old policy without discounting. All ratios equal one, and clipping is inactive. The entries below sum the signed coefficients of the token log-probability gradients within each turn. The denominators are 12 action tokens and three nonempty turns, respectively.
 
 For the query, count tokens to get $2\cdot(1/2)/12=1/12$. Count turns instead and it gets $(1/2)/3=1/6$, split equally between its two tokens.
 
@@ -39,9 +39,9 @@ For the query, count tokens to get $2\cdot(1/2)/12=1/12$. Count turns instead an
 | Reason | $8/24$ | $1/6$ |
 | Guess | $-2/24$ | $-1/6$ |
 
-Token averaging gives reasoning four times the query's coefficient mass. Turn averaging removes this Length Bias within the episode, but neither rule knows that the query was pivotal. The winning episode still gets two of three turn slots.
+Under token averaging, the reasoning turn carries four times the weight of the query. Equal weighting of turns removes this dependence on length, but it does not equalize trajectories: the successful attempt still accounts for two of the three turns.
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 Multi-turn GRPO (MT-GRPO) first compares outcomes across attempts at the same task. We use mean centering only and feed the same episode credit into two different objectives. Holding credit fixed isolates the effect of the reduction.
 
@@ -71,7 +71,7 @@ f(r,A)=\min\left(rA,\mathrm{clip}(r,1-\epsilon_{\mathrm{low}},1+\epsilon_{\mathr
 \hat{J}_{\mathrm{DAPO}}=\frac{\sum_{i,t}m_{i,t}f(r_{i,t},\hat{A}_i)}{\sum_i N_i}.
 ```
 
-Read in order: $N_i$ counts actions in tokens, $r_{i,t}$ compares probabilities on the same prefix, and $f$ takes the smaller gain. At $r=1.4$ with cap 1.2 and advantage 0.5, keep 0.6 rather than 0.7.
+The denominator counts $N_i$ action tokens per trajectory. At each such position, $r_{i,t}$ compares the policies on an identical prefix. The minimum in $f$ selects the more conservative gain: at $r=1.4$ with cap 1.2 and advantage 0.5, the clipped gain is 0.6 rather than 0.7.
 
 Maximize this batch surrogate or minimize its negative. For positive advantage the upper cap limits further gains; for negative advantage the lower floor limits gains from suppressing the action. Clip-Higher uses $\epsilon_{\mathrm{high}}\gt \epsilon_{\mathrm{low}}$ to leave more room for promising rare actions to grow.
 
@@ -121,6 +121,28 @@ The derivative of the exponential supplies $s_{i,k}$; the old log-probability ha
 
 Ratios 2 and 0.5 give $s=1$: a turn can escape clipping even if both tokens individually lie outside the interval. The geometric mean is length-normalized, not the joint likelihood ratio. The factor $1/n_{i,k}$ explains the equal turn weights in the table.
 
+### From a token coefficient to a task share
+
+Let $N=\sum_i N_i$ and $U=\sum_i T_i$. At ratio one, a token in turn $k$ receives coefficient $\hat{A}_ i/N$ under DAPO. Under turn GSPO, the outer average contributes $1/U$ and the derivative of the mean log ratio contributes $1/n_{i,k}$. Summing the absolute coefficients over a turn therefore gives
+
+```math
+M_{i,k}^{\mathrm{tok}}=\frac{n_{i,k}|\hat A_i|}{N},
+\qquad
+M_{i,k}^{\mathrm{turn}}=\frac{|\hat A_i|}{U}.
+```
+
+For task $d$, collect its retained trajectories in $I_d$. Sum over their turns, then divide by the corresponding mass for the whole batch. The common denominators cancel:
+
+```math
+S_d^{\mathrm{tok}}=
+\frac{\sum_{i\in I_d} N_i|\hat A_i|}{\sum_i N_i|\hat A_i|},
+\qquad
+S_d^{\mathrm{turn}}=
+\frac{\sum_{i\in I_d} T_i|\hat A_i|}{\sum_i T_i|\hat A_i|}.
+```
+
+These shares require positive total mass. Taking absolute values first prevents opposing advantages from canceling in the audit. With equal absolute advantages, two tasks contributing 900 and 100 tokens but ten turns each receive shares of 90% and 10% by token, or 50% each by turn. More turns still buy a larger share. With turn-dependent credit, sum the turn masses directly using each turn's own advantage.
+
 ### The value of a query
 
 For undiscounted terminal reward, condition on the next reply:
@@ -131,20 +153,26 @@ Q^\pi(h,a)=\sum_o P_{\mathcal{E}}(o\mid h,a)V^\pi(h,a,o).
 
 A policy that ignores the diagnostic cannot benefit from asking. Improve the continuation policy and the same query can outrank a direct guess. Branches finished by a stronger teacher estimate a different continuation value. Neither a different clip unit nor a longer log resolves this distinction.
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
-- [ ] Double the log length with action scores fixed and recount both denominators.
-- [ ] Inspect per-task means after fault filtering and check that constant groups are skipped.
-- [ ] With identical policies, compare 35a ascent coefficients with negated loss gradients under the same credit.
+The following diagnostic reproduces the table without implementing either clipped loss. Each row is one nonempty turn, padded to eight positions. The variable `delta` represents new minus fixed old log probability. Differentiating at zero recovers **ascent** coefficients.
 
-> [!WARNING]
-> **Turn-Level Discounting** multiplies terminal credit by $\gamma_{\mathrm{turn}}^{T_i-k}$ for one-based turns. At 0.8 the first of six turns retains only $0.8^5\approx0.328$. Discounting favors proximity, not causal importance. No discount revives an all-zero centered group.
+```python
+length = torch.tensor([2, 8, 2])
+mask = torch.arange(8)[None, :] < length[:, None]
+adv = torch.tensor([0.5, 0.5, -0.5]).detach()
+delta = torch.zeros(3, 8, requires_grad=True)
+token_gain = (delta.exp() * adv[:, None])[mask].mean()
+mean_log = (delta * mask).sum(1) / mask.sum(1)
+turn_gain = (mean_log.exp() * adv).mean()
+for gain in (token_gain, turn_gain):
+    coef, = torch.autograd.grad(gain, delta)
+    print(coef.sum(1))               # signed mass per turn
+```
 
-> [!NOTE]
-> A worker crash and an agent spending its budget on retries can both truncate a log. Only the first is an infrastructure fault. Dropping the second hides the cost of delay and changes the group baseline.
+For a minimized loss the signs reverse. In a real batch, identify a turn by both trajectory and turn ID. Remove infrastructure faults before centering, but keep a failed attempt that exhausted its budget. Removing it would change the advantage of every other attempt in its group.
 
-> [!TIP]
-> **Task Weighting** depends on the reduction. With equal absolute advantages and equal prompt counts, domains generating 900 and 100 action tokens get 90% and 10% of token coefficient mass. Log absolute mass after filtering, not just prompt counts.
+**Turn-level discounting** multiplies terminal credit by $\gamma_{\mathrm{turn}}^{T_i-k}$ for consecutive one-based turns. At 0.8 the first of six turns retains $0.8^5\approx0.328$. This imposes a preference for recent decisions even when the first query supplied the decisive evidence.
 
 ## 5. Hands-On Exercises & Self-Check
 
@@ -204,7 +232,7 @@ Remove the third row first and keep the budget failure. The mean is 0.5. Droppin
 - Equal turns remove within-turn length bias without locating pivotal actions.
 - Audit task shares with absolute coefficients after filtering, not prompt counts.
 
-Chapter 23 returns to the workspace just after the query. Keep that history fixed, change the next action and see which edits deserve credit.
+Chapter 23 studies a different comparison: how returns change when alternative actions follow the same history.
 
 [DAPO](https://arxiv.org/abs/2503.14476) · [GSPO](https://arxiv.org/abs/2507.18071) · [GiGPO](https://arxiv.org/abs/2505.10978) · [ALGORITHMS.md](../../../ALGORITHMS.md)
 

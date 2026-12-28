@@ -11,7 +11,7 @@
 >
 > **Est. Time**: 35 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 Two programs pass every test. One has a clear boundary check; the other lists dozens of special cases. **Can a pass bit teach the model which one you prefer?** Before choosing an optimizer, ask which distinctions the feedback actually makes.
 
@@ -27,7 +27,7 @@ Mid-Training keeps next-token prediction but adapts positional encoding, trains 
 
 Subtract the probability of 32 failures from one: $1-0.999^{32}\approx0.032$, but $1-0.95^{32}\approx0.806$. Raising single-draw success from 0.1% to 5% takes the chance of seeing a win in 32 independent draws from about 3.2% to 80.6%. That is the first role of a cold start: making good trajectories observable. Its second role survives even with unlimited sampling.
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### What does the reference preserve?
 
@@ -101,7 +101,7 @@ For $n=5,c=2,k=3$, only one of ten subsets fails, giving 0.9. But if parsed answ
 | Pass@3 | 1 − 1/10 = 0.9 | How often does a random triple contain a correct answer? |
 | Maj@3 | B, B, A votes for B, a miss | Can we select correctly without a grader? |
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 Trace a labeled row: `ids = [P1, P2, A1, EOS, PAD]`, `mask = [0, 0, 1, 1, 0]`. After shifting, just two predictions remain: P2 predicts A1 and A1 predicts EOS. If you read A1 from its own position, fix the shift before interpreting the loss curve.
 

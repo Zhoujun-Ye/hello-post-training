@@ -11,7 +11,7 @@
 >
 > **Est. Time**: 30 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 Your coding model is learning to handle empty lists. Three training logs contain the same task: return the first valid element.
 
@@ -61,7 +61,7 @@ Family A now accounts for $0.8750/(0.8750+0.3438)\approx71.8\%$ of accepted grou
 
 With 400 attempts you can draw 100 groups and expect 60.94 accepted groups. Switch to eight attempts and even perfect acceptance yields only 50 groups. Maximizing acceptance per group and maximizing accepted groups per budget differ.
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### From Variance to Mixed Groups
 
@@ -123,7 +123,7 @@ The target gradient is usually unknown. Pass rate tells us neither the angle $\a
 
 Imagine two equally costly updates of equal norm. One points along the target gradient; the other is perpendicular. Even if every group for the second prompt is mixed, its first-order gain is zero.
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 Start with the pre-filter log. Many perfect groups may justify harder prompts. Many all-fail groups call for a different question: did the model fail to solve, run out of space or meet a broken verifier? Logging only mixed groups makes those two extremes indistinguishable.
 

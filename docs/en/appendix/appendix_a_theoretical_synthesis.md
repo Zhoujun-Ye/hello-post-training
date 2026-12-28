@@ -11,17 +11,17 @@
 >
 > **Est. Time**: 50 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
-You refactor a KL penalty. The scalar matches to six decimal places, but the first optimizer step moves a logit by a different amount. The only change was a `detach()`.
+Two implementations of a KL penalty can agree for every input and still produce different updates. A call to `detach()` leaves a tensor's value intact but removes one path through which a derivative would otherwise flow. When the policy both samples and scores an action, those paths have distinct mathematical meanings.
 
-Before comparing algorithm names, ask **who sampled the data, what distinguished the actions, and which factors still receive gradients?** This appendix gives two ways to audit an implementation: trace the coefficient of each token score, then verify the KL gradient on a tiny vocabulary.
+This appendix separates the coefficient multiplying each action's log-probability gradient from the gradient of a separate regularizer. A two-token vocabulary then lets us compute both the expected penalty and the expected update exactly, without sampling noise.
 
 ## 2. Visual Intuition & Worked Example
 
 ![Figure 14: KL directions and the mean gradients of three estimators with fixed sampling weights](../../../assets/figures/fig14_kl_divergences.svg)
 
-At the top, the fitted policy p tries to match a frozen target q. Now read the last row: the value estimates reverse KL but the gradient points to forward KL. To see why, first trace the factors multiplying a single token.
+Figure 14 uses $p$ for the trainable policy and $q$ for a fixed target. In the last row, the estimated value corresponds to reverse KL while the mean derivative corresponds to forward KL. The diagram below separates the action update from this additional gradient.
 
 ```mermaid
 flowchart LR
@@ -32,18 +32,20 @@ flowchart LR
     K["Separate KL loss: inspect detach points"] --> G
 ```
 
-Imagine two responses of lengths 2 and 8. With equal advantages, unit ratios and active gates, response averaging assigns each short token $1/4$ and each long token $1/16$. Token averaging gives every token $1/10$. Before looking at a single reward change, we already know that the relative weight per token changed by a factor of four. These are coefficients, not gradient norms.
+Consider responses of lengths 2 and 8 with unit advantages, unit ratios and open gates. Averaging the two response means allocates half the weight to each response. Dividing by its length gives $1/4$ per short-response token and $1/16$ per long-response token. Pooling all ten tokens gives each $1/10$. The fourfold difference in per-token weight disappears even though the rewards have not changed.
 
 | Reduction | Per short token | Per long token | Total share, short vs long |
 |---|---:|---:|---:|
 | Average responses | 1/4 | 1/16 | 50%, 50% |
 | Pool valid tokens | 1/10 | 1/10 | 20%, 80% |
 
-Multiply each coefficient by its response length and check that the two totals sum to one. In the algorithm tables below, first locate the denominator, then identify which factors change with the parameters.
+Multiplying each coefficient by the corresponding length recovers the response totals. These are scalar weights; the norm of a sum of gradient vectors also depends on their alignment.
 
-### Twelve actor updates at a glance
+### Coefficients in twelve actor updates
 
-Read the next two tables together. $G$ counts trajectories, $L_i$ counts actions, $N=\sum_i L_i$, $Z$ is a chosen normalizer. Suppress indices on token ratio $r$, geometric sequence ratio $s$ and directional gate $C$. Write $D_i=R_i-\bar{R}$, $H_i=D_i/\hat{\sigma}_ R$ for nonconstant groups. All rows mask non-actions.
+For a batch of $G$ trajectories, let $L_i$ count action tokens, $N=\sum_i L_i$ and $Z$ denote a specified normalizer. Suppress indices on the token ratio $r$, geometric sequence ratio $s$ and sign-dependent gate $C$. Within a comparison group write $D_i=R_i-\bar{R}$ and, for nonconstant rewards, $H_i=D_i/\hat{\sigma}_ R$.
+
+Each row describes one reduction convention. Multiply the credit by the per-action weight and the gradient of the sampled log probability, then sum over action positions. Separate regularizers add their own derivatives. A change of denominator changes the update even when the algorithm name stays the same.
 
 | Method | Data and credit | Weight per action | Gate and regularization |
 |---|---|---|---|
@@ -56,9 +58,19 @@ Read the next two tables together. $G$ counts trajectories, $L_i$ counts actions
 | GSPO | Group advantage $\hat{A}_ i$ | $sC(s)/(G L_i)$ | Sequence gate; optional $k_3$ |
 | CISPO | Group advantage $\hat{A}_ i$ | $\mathrm{sg}[\mathrm{clip}(r,l,h)]/Z$ | Cap weight, no hard stop; optional $k_3$ |
 | OPD | Student prefixes, $\log\pi_{\mathrm{teacher}}-\log\pi_\theta$ | Fresh or clipped student weight | Token rule; implicit reverse KL |
-| MT-GRPO / MT-GSPO | One episode advantage across turns | Masked token $r$ or turn $s_{i,k}$ with reduction | Token or turn; optional $k_3$ |
-| Tree-GRPO | Branch $v_b$ vs parent $u$: $\hat{V}(v_b)-\hat{V}(u)$ | Masked branch token ratio with reduction | Token or turn; optional $k_3$ |
-| GiGPO | Independent revisits, $\hat{A}_ {i}^{\mathrm{ep}}+\omega\hat{A}_ {i,k}^{\mathrm{step}}$ | Masked token ratio with reduction | Token or turn; optional $k_3$ |
+| MT-GRPO / MT-GSPO | Episode credit shared across turns | Token $r$ or turn $s_{i,k}$ as below | Token or turn gate; optional $k_3$ |
+| Tree-GRPO | Leaf z-scores within tree and prompt, summed | $rC(r)/Z$ on leaf actions | Token gate here; optional $k_3$ |
+| GiGPO | Matched visits, $\hat{A}_ {i}^{\mathrm{ep}}+\omega\hat{A}_ {i,k}^{\mathrm{step}}$ | $rC(r)/Z$ on turn actions | Token gate here; optional $k_3$ |
+
+For the multi-turn reductions of Chapter 22, let $n_{i,k}$ count action tokens in a nonempty turn and $U$ count all such turns. The two per-token weights are
+
+```math
+w_{i,t}^{\mathrm{token}}=\frac{r_{i,t}C(r_{i,t})}{N},
+\qquad
+w_{i,t}^{\mathrm{turn}}=\frac{s_{i,k}C(s_{i,k})}{U n_{i,k}}.
+```
+
+Chapter 23 distinguishes the **leaf** credit in Tree-GRPO from a local diagnostic comparing branch $v_b$ with parent $u$: $\hat{V}(v_b)-\hat{V}(u)$. The latter assigns a contrast to an edge. GiGPO instead matches visits within a task and broadcasts the combined advantage only to the corresponding turn. Neither grouping scheme alone fixes the denominator.
 
 | Choice | What it buys | What to inspect first |
 |---|---|---|
@@ -67,11 +79,11 @@ Read the next two tables together. $G$ counts trajectories, $L_i$ counts actions
 | DAPO vs Dr. GRPO | Both remove per-response inverse length; only the latter also drops standardization | Filtered prompt mix vs fixed denominator and gradient scale |
 | GSPO vs CISPO | Dampen isolated ratio spikes vs retain local gradient support | Opposite shifts cancel vs no hard trust-region stop |
 | OPD vs multi-turn outcome credit | Dense token distinctions vs direct task outcomes | Noisy teacher gaps vs unrelated turns rewarded together |
-| Tree-GRPO vs GiGPO | Controlled forks vs no explicit branching | Self-inclusion in parent baseline vs sparse equivalent-state revisits |
+| Tree-GRPO vs GiGPO | Controlled forks vs reuse of recorded visits | Unequal tree sizes vs sparse or mismatched anchors |
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
-### A. From objective to Score-Function Estimator
+### A. From an objective to a score-function estimator
 
 For fixed reward and environment dynamics, differentiate the trajectory probability via $\nabla P_\theta=P_\theta\nabla\log P_\theta$. Only policy factors contribute to the log derivative. With history $h_{i,t}$ including observations, define $g_{i,t}=\nabla_\theta\log\pi_\theta(z_{i,t}\mid h_{i,t})$. The sampled actor ascent direction is
 
@@ -80,7 +92,9 @@ For fixed reward and environment dynamics, differentiate the trajectory probabil
 m_{i,t}\thinspace w_{i,t}(\theta)\thinspace\hat{A}_{i,t}\thinspace g_{i,t}.
 ```
 
-This is **already a gradient**, excluding critic losses, separate regularizers and full-vocabulary distillation. $m=1$ on assistant actions, zero on prompts and tool outputs. Mask the score, not the context. A local loss reproducing the direction under gradient descent is $-\sum m\thinspace\mathrm{sg}[w\hat{A}]\log\pi_\theta$, where $\mathrm{sg}$ means Stop-Gradient. Do not apply that detach to the live ratio in a PPO objective before deriving its gradient.
+This expression is an **ascent direction**, excluding critic losses, separate regularizers and full-vocabulary distillation. The mask has $m=1$ on policy actions and zero on prompts and tool outputs. Those inputs remain part of the history.
+
+To reproduce this direction locally by gradient descent, use $-\sum m\thinspace\mathrm{sg}[w\hat{A}]\log\pi_\theta$, where $\mathrm{sg}$ denotes stop-gradient. The coefficient is frozen because it already includes the result of differentiating the original objective. Freezing a PPO ratio **before** differentiating the clipped gain would instead remove its dependence on the policy.
 
 **Credit.** At a fixed state $\mathbb{E}_ \pi g=\nabla\sum_a\pi(a)=0$, so subtracting an action-independent baseline preserves the mean, though a poor baseline can raise variance. GAE uses
 
@@ -107,7 +121,7 @@ For fixed $A$ and bounds $l=1-\epsilon_{\mathrm{low}},h=1+\epsilon_{\mathrm{high
 
 For GSPO, $\nabla s_i=(s_i/L_i)\sum_t m_{i,t}g_{i,t}$ explains the length factor. Ratios 2 and 0.5 yield $s_i=1$: the sequence gate sees no change. A single ratio corrects actions at a fixed prefix, not how often that prefix occurs. With shared dynamics and adequate support, the trajectory ratio is $\prod_t r_{i,t}^{m_{i,t}}$, **not** its geometric mean.
 
-### C. KL Taxonomy: two directions, three statistics
+### C. KL divergences and sampled statistics
 
 Use Exercise 12 notation throughout: $p=\pi_\theta$ is current, $q$ is frozen, $u=q/p$, $d=\log p-\log q=-\log u$, $g=\nabla_\theta\log p$. Assume common positive support, a fixed prefix and fresh samples. Unlike $r$, $u$ puts the **current policy in the denominator**. The table gives loss gradients, not ascent directions.
 
@@ -130,7 +144,23 @@ The first two rows differentiate the exact divergences. The last three average d
 
 Forward KL penalizes missing target mass (SFT, RFT); reverse KL penalizes putting mass where the target is tiny (RLHF regularization, OPD). With unrestricted capacity both minimize at $p=q$. Coverage and mode seeking describe pressures under constraints, not guarantees about Pass@k.
 
-**Why the last row flips direction.** Since $\log u\le u-1$, $k_3\ge0$. Since $\mathbb{E}_ p u=\sum q=1$, its expected value is $B$. But $\nabla u=-ug$ and $\nabla d=g$, so
+### D. Differentiating an expectation and averaging derivatives
+
+For any differentiable statistic $k_\theta(y)$ on this vocabulary, the product rule separates the two paths:
+
+```math
+\begin{aligned}
+\nabla_\theta\sum_y p(y)k_\theta(y)
+&=\sum_y k_\theta(y)\nabla_\theta p(y)+\sum_y p(y)\nabla_\theta k_\theta(y)\\
+&=\mathbb E_p[k_\theta g]+\mathbb E_p[\nabla_\theta k_\theta].
+\end{aligned}
+```
+
+The first term accounts for changes in **which token is drawn**. The second accounts for changes in **the statistic at that token**. Ordinary backpropagation through a recorded token ID retains only the second term. Enumerating the vocabulary with detached outer probabilities reproduces that mean derivative exactly.
+
+For $k_1$, the surviving derivative is $g$, whose mean is zero. For $k_2$, differentiating the square gives $dg$, precisely the reverse-KL gradient in expectation. Agreement of gradients here does not imply agreement of values.
+
+For the third statistic, $\log u\le u-1$ implies $k_3\ge0$. Since $\mathbb{E}_ p u=\sum q=1$, its expected value is $B$. However, $\nabla u=-ug$ and $\nabla d=g$, so
 
 ```math
 \nabla\sum_y\mathrm{sg}[p(y)]k_3(y)
@@ -146,16 +176,28 @@ L_{\mathrm{reward}}=-\sum_y\mathrm{sg}[p(y)]\mathrm{sg}[-d(y)]\log p(y),
 
 Its scalar need not equal $B$. For $p=(0.8,0.2)$ and $q=(0.5,0.5)$, the first-logit forward gradient is $p_1-q_1=0.3$; the reverse gradient is $0.8\cdot0.2\log4\approx0.222$. Direct fixed-sample $k_3$ gives the first, reward shaping the second.
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
-> [!WARNING]
-> Stale samples replace the outer $p$ by a behavior distribution. Neither $\mathbb{E}_ p g=0$ nor cancellation of $p$ against $q/p$ can be used unchanged. A clipped action ratio does not restore the full prefix distribution. Measure realized KL and sign-specific clipping separately.
+The following experiment varies only the outer probability weights. The mask selects valid decision positions, **not** vocabulary entries. The second position stands for padding and contributes neither value nor gradient.
 
-> [!TIP]
-> For uniformly failing groups, branch at a shared prefix with equal remaining budgets. If outcomes differ, improve credit assignment. If every branch fails, test the continuation policy and verifier first. Equal final scores need not imply equal teacher feedback.
+```python
+logits = torch.tensor([[0.8, 0.2], [0.5, 0.5]]).log().requires_grad_()
+valid = torch.tensor([True, False])
+logp = logits.log_softmax(-1)
+p = logp.exp()
+logq = torch.full_like(p, 0.5).log()
+d = logp - logq
+k3 = torch.expm1(-d) + d             # q / p - 1 + d
+live = (p * k3).sum(-1)[valid].mean()
+fixed = (p.detach() * k3).sum(-1)[valid].mean()
+g_live, = torch.autograd.grad(live, logits, retain_graph=True)
+g_fixed, = torch.autograd.grad(fixed, logits)
+print(live.item(), fixed.item(), g_live[0, 0], g_fixed[0, 0])
+```
 
-> [!NOTE]
-> Forward KL cannot supply a missing demonstration. Unregularized RLVR optimizes expected reward, not imitation of a teacher. A closed clip gate blocks one local term, not parameter movement from other tokens.
+Both values are about 0.1927 nats. The first-logit derivatives are about 0.2218 and 0.3000, respectively. Detaching the inner probability as well would invalidate the comparison. The vocabulary sum computes an expectation at each prefix; only then do we average over valid positions.
+
+With stale samples the outer $p$ becomes a behavior distribution. Neither $\mathbb{E}_ p g=0$ nor the cancellation of $p$ against $q/p$ applies unchanged. Clipping an action ratio does not restore the distribution of prefixes.
 
 ## 5. Hands-On Exercises & Self-Check
 
@@ -200,7 +242,7 @@ Recomputing the outer probabilities differentiates the full reverse KL. Save the
 - PPO can cut off a local gradient, CISPO caps its weight and GSPO shares a gate across a sequence.
 - At a fixed prefix with fresh, detached sampling weights, the third statistic estimates reverse KL in value but forward KL in mean gradient.
 
-Revisit Chapter 28: with a fixed verified teacher, whose distribution weights the student’s likelihood terms?
+In Chapter 28 the verified teacher supplies fixed sampling weights. Its likelihood objective therefore differentiates only the student's log probability, as in the forward-KL row.
 
 **Further reading**
 

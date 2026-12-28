@@ -11,7 +11,7 @@
 >
 > **Est. Time**: 35 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 A teacher always opens the right file. A student opens the wrong one and sees `file not found`. The teacher's perfect demonstrations say nothing about this prefix. **What should the student do on the very next turn?** Cold Start training needs to make a winning path reachable from the histories the student actually visits.
 
@@ -32,7 +32,7 @@ Deleting the failed call and its reply from the recovery path makes listing the 
 
 Sample each path once. The direct route takes one call, the recovery takes three, and the loop times out. RFT keeps two traces with four calls. The recovery accounts for 75% of calls but gets 50% of the trajectory weight in Exercise 33.
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### Getting the first contrast
 
@@ -101,7 +101,7 @@ If the teacher saw a longer log or a different tool schema, this compares differ
 | RFT | Verified sampler | Imitate the recovery and the mistake that preceded it |
 | OPD | Student | Compare teacher and student log probabilities on the sampled action |
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 - [ ] Count all-failure groups from the original start before evaluating intermediate starts.
 - [ ] At the same error prefix, compare unchanged retries with directory inspections.

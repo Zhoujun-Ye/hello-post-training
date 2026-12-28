@@ -8,7 +8,7 @@
 > **Prerequisites & Exercises**: Chapter 01, matrix multiplication and geometric series. Pencil and paper only.<br>
 > **Est. Time**: 30 min
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 The coding assistant has written the main loop but missed the empty-array case. It can emit EOS now or add a guard. How much could you gain by changing its habit of stopping early? A colleague has already cached the expected score for every one-token extension. Do you need to run the tests again?
 
@@ -44,7 +44,7 @@ What if the cache starts at zero? Lay a blank sheet over the old table for each 
 | 1 | 1 | 0.6 | $V_1(s)=0.6$ uses the old $V_0(u)$ |
 | 2 | 1 | 0.9 | The backup can finally use $V_1(u)=1$ |
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### Bellman expectation equations
 
@@ -163,7 +163,7 @@ for s in nonterminal_states:
 return V, policy
 ```
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 > [!WARNING]
 > **Singular matrix? Check the discount and terminal row.** At $\gamma=1$ there is no strict contraction here. For a bounded prefix tree, fix the terminal boundary and work back one depth at a time. Each layer is uniquely determined by the next. Do not invert the full absorbing-state system at discount one.

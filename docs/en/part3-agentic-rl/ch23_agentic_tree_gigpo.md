@@ -11,19 +11,19 @@
 >
 > **Est. Time**: 45 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
-An agent locates a defect, makes the right edit, then overwrites it. Its last test fails. Episode Credit gives all three actions the same verdict relative to other attempts. **What could we compare the edit against, holding the investigation fixed?** A different run that never found the file is a poor control.
+An agent locates a defect, makes the right edit, then overwrites it. The final test fails. An episode advantage assigns the same credit to the edit and its reversal. To evaluate the edit separately, we need a comparison with another decision made after a similar investigation. An attempt that never found the file provides little evidence.
 
-Step-Level Credit Assignment needs comparable decisions. Tree-GRPO creates shared histories during sampling. GiGPO (Group-in-Group Policy Optimization) searches independent runs for comparable visits after sampling. Neither requires a learned critic. Keep two questions separate: **where did the samples come from**, and **which quantity gets scored**?
+Tree-GRPO constructs alternatives by branching from shared prefixes. GiGPO (Group-in-Group Policy Optimization) identifies comparable visits in recorded trajectories. Both use sampled returns without a learned critic, but their units of comparison differ. A tree supplies complete leaves for scoring; an anchor identifies individual visits, each with its own remaining return.
 
 ## 2. Visual Intuition & Worked Example
 
 ![Figure 12: fork a shared prefix on the left or pool visits to an anchor across runs on the right](../../../assets/figures/fig12_tree_grpo_gigpo.svg)
 
-**Read the left panel first.** Each child has one leaf. Returns 1 and 0 give a parent mean of 0.5 and edge scores of +0.5 and -0.5. The drawing uses a Tree-GRPO sampling tree to illustrate **the local diagnostic in 36a**. Exercise 36c scores whole leaves, not these differences.
+In the left panel each child has one leaf. Their returns, 1 and 0, average to 0.5. Subtracting this mean yields edge contrasts of +0.5 and −0.5. This is the **local diagnostic in 36a** applied to a sampling tree. Tree-GRPO in 36c instead scores each complete leaf against two groups.
 
-**Now read the right panel.** GiGPO needs no rollback. Three visits to one anchor have returns +1, -1 and 0, with mean zero. Compare the visits first, then add the local term to each episode’s credit.
+The right panel illustrates a comparison that requires no rollback. Three visits to one anchor have returns +1, −1 and 0, with mean zero. GiGPO standardizes each visit's deviation and adds the weighted result to its episode advantage.
 
 Freeze the workspace just after reproducing a bug. From that snapshot try three actions, then finish each in two ways. A leaf records a verifier result, not a judgment about the first action.
 
@@ -35,7 +35,7 @@ Freeze the workspace just after reproducing a bug. From that snapshot try three 
 
 The middle action leads to both a win and a loss. Its **local edge** score is zero, yet the two **complete trajectories** can have opposite scores. No comparison here tells us whether reproducing the bug was necessary: every branch already did it.
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 | Estimator | Comparison set | Score assigned to |
 | --- | --- | --- |
@@ -52,7 +52,16 @@ Z_S(H)=\frac{R(H)-\mu_S}{\sigma_S+\delta},
 \qquad \hat{A}(H)=Z_{\mathcal{T}_{j}}(H)+Z_{\mathcal{P}}(H),\quad \delta\gt 0.
 ```
 
-The first z-score asks how the leaf compares with alternatives in this tree. The second asks how it fares across the prompt. Even if one comparison is flat, the other can carry signal.
+For a fixed prompt, let $m_j$ be the valid leaf count of tree $j$ and $M=\sum_j m_j$. Partitioning the prompt sum by tree gives
+
+```math
+\mu_{\mathcal P}=\frac{1}{M}\sum_j m_j\mu_{\mathcal T_j},
+\qquad
+\sigma_{\mathcal P}^2=\frac{1}{M}\sum_j m_j
+\left[\sigma_{\mathcal T_j}^2+(\mu_{\mathcal T_j}-\mu_{\mathcal P})^2\right].
+```
+
+To obtain the variance, split each deviation into the residual from its tree mean and the displacement of that mean from the prompt mean. The cross term sums to zero within each tree. The prompt term can therefore distinguish trees even when every tree has zero internal variance.
 
 For trees `[1,1]` and `[0,0,0,0]`, both within-tree terms vanish. The pooled mean is $1/3$, not $1/2$. Ignoring the tiny stabilizer, the winners still get $\sqrt{2}$ and the losers $-1/\sqrt{2}$. Branching changes the sample structure; it does not make this a per-edge formula.
 
@@ -66,7 +75,13 @@ Y_b=\hat{V}(v_b)=\frac{1}{M_b}\sum_{\tau\in\mathcal{L}(v_b)}R(\tau),
 \quad C_b=Y_b-\hat{V}(u).
 ```
 
-Only for equal sizes does the baseline reduce in general to the simple mean of $B\ge2$ children. Separating the branch being scored gives
+For a branch with one success and another with three failures, the parent mean is 0.25. The contrasts 0.75 and −0.25 sum to zero only when weighted by counts 1 and 3. More generally, let $w_b=M_b/\sum_j M_j$. Separating the scored branch from the rest gives
+
+```math
+C_b=Y_b-\left(w_bY_b+(1-w_b)\frac{\sum_{j\ne b}M_jY_j}{\sum_{j\ne b}M_j}\right).
+```
+
+For $B\ge2$ equally sized branches, each weight is the reciprocal of the branch count. Factoring the remaining coefficient gives the leave-one-out contrast:
 
 ```math
 C_b=\frac{B-1}{B}Y_b-\frac{1}{B}\sum_{j\ne b}Y_j
@@ -74,7 +89,7 @@ C_b=\frac{B-1}{B}Y_b-\frac{1}{B}\sum_{j\ne b}Y_j
 =\frac{B-1}{B}C_b^{\mathrm{LOO}}.
 ```
 
-Every extra point a branch earns also lifts its own inclusive baseline by $1/B$.
+Each additional point earned by a branch raises its own baseline by $1/B$. To interpret this algebra in expectation, assume a fixed number of unbiased continuations per sibling, with no selection based on their returns.
 
 Why does leave-one-out matter? Fix $h=h_u$, sample independent sibling actions and subtrees under $\pi=\pi_{\theta_{\mathrm{old}}}$ and the same environment. Set $g_b=\nabla_\theta\log\pi_\theta(a^{(b)}\mid h)$ at the old parameters. The score has mean zero because differentiating the sum of action probabilities gives $\nabla_\theta 1=0$. Thus for $j\ne b$,
 
@@ -98,11 +113,13 @@ LOO restores the exact conditional policy gradient. This proof is for **unstanda
 +\mathrm{Var}(V^\pi(h)\mid x).
 ```
 
-Comparing siblings cancels the common starting value, removing the second source of variation. Later actions and tool randomness still contribute to the first.
+Sibling differences cancel the common starting value. Later actions and tool randomness still contribute to the conditional variance. The independence argument also requires care: forcing distinct sibling actions, as a tree expansion can do, need not produce independent policy draws. The algebraic contrasts still exist, but the expectation identity requires its own sampling assumptions.
 
 ### GiGPO: reuse visits, not snapshots (36b)
 
 For one task, compute Episode Credit $\hat{A}_ {i}^{\mathrm{ep}}$ across rollouts. Then work backwards through rewards and group **visits**, even at different turn indices, by an Anchor State $s=\phi(h_{i,k})$:
+
+A visit enters the group once, even when its episode visits the same anchor again. The anchor is computed **before** the action. For example, an inspection on turn two and one on turn five can share an anchor; two visits on turn two with different pending edits may require distinct anchors. Compute the population moments of the returns in this group, then carry the resulting score back to the original visit:
 
 ```math
 G_{i,k}=\sum_{m=k}^{T_i}\gamma^{m-k}r_{i,m},
@@ -125,17 +142,26 @@ A singleton or constant group adds zero. For visits with returns 0 and 1, the lo
 
 The last term vanishes for every history precisely when the anchor preserves the conditional mean return. Suppose two equally frequent histories look identical but have five turns versus one left, with values 0.8 and 0.2. The common baseline 0.5 gives even an average action in the first history a spurious +0.3. More samples estimate that wrong comparison more precisely.
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
-- [ ] Restore a snapshot twice and compare pending edits and remaining budget.
-- [ ] Try one leaf versus three to catch a parent baseline that averages children equally.
-- [ ] Audit visits to the same page with different permissions or turns remaining.
+A useful audit is to inspect the actual comparison sets before computing any scores. For one prompt, `leaf_r` and `leaf_ok` index trees and leaves; `G`, `anchor` and `valid` index episodes and turns. The two masks exclude padding before any reduction.
 
-> [!WARNING]
-> A snapshot must include hidden edits, tool state and remaining budget. A hash of the last observation alone can merge incompatible states. Conversely, hashing every timestamp may leave only singletons.
+```python
+# One leaf per valid slot, including repeated rewards.
+leaves = leaf_r.detach()[leaf_ok]
+if leaves.numel():
+    print("prompt", leaves.mean(), leaves.std(unbiased=False))
+for row, ok in zip(leaf_r.detach(), leaf_ok):
+    if ok.any():
+        print("tree", ok.sum(), row[ok].mean())
+# One return per visit, even across different turn indices.
+for key in anchor[valid].unique():
+    visits = valid & anchor.eq(key)
+    values = G.detach()[visits]
+    print(key, visits.sum(), values.std(unbiased=False))
+```
 
-> [!TIP]
-> Track the fraction of valid turns with nonconstant peers alongside the collision audit. A high revisit rate alone says nothing about usable contrast.
+The two constant trees above should report a pooled standard deviation of about 0.471. For anchors, measure the fraction of valid visits whose group has positive variance. A low fraction can reflect overly specific keys, such as timestamps. A high fraction warrants checking that repeated screens really share permissions, pending edits and remaining budget.
 
 ## 5. Hands-On Exercises & Self-Check
 
@@ -181,7 +207,7 @@ The prompt-wide z-score stays positive if another tree has failures. Every child
 - Weight the parent by leaf count; including oneself shrinks equal-size branch contrasts.
 - Anchors must preserve return-relevant information. Identical screens can hide different prospects.
 
-What if every state occurs only once? Chapter 24 estimates values on both sides of the action instead.
+Chapter 24 considers histories that rarely recur and estimates values before and after an action.
 
 [Tree-GRPO](https://arxiv.org/html/2509.21240#S3) · [GiGPO](https://arxiv.org/pdf/2505.10978) · [ALGORITHMS.md](../../../ALGORITHMS.md)
 

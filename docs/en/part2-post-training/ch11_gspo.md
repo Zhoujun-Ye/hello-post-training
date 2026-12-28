@@ -11,7 +11,7 @@
 >
 > **Est. Time**: 35 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 You are inspecting a proof that passed verification. The first selected token gained 44% in probability, while the next changed by the reciprocal factor.
 
@@ -47,7 +47,7 @@ GSPO gate                 active         active
 
 The second token is below the band, but positive advantage calls for recovery. In GSPO the shifts cancel and the whole answer remains active. The arithmetic mean, about 1.067, is not the statistic used here.
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### Sequence-Level Importance Ratio: Average logs before exponentiating
 
@@ -126,7 +126,7 @@ A smaller cap limits tail influence but discards more weight. For signed $f$ the
 | GSPO | Mean log ratio, then exponentiate and clip | One clipping decision per response |
 | TIS | Upper-cap the training-snapshot to engine token ratio | Limit the tail of engine correction |
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 Freeze one rollout. Before updating, compare engine and training scores for the same token. Then measure the change in training scores after the step. The first gap diagnoses engine mismatch; the second measures parameter drift. Exercise 23 records generation-time old scores, not a separate training snapshot.
 

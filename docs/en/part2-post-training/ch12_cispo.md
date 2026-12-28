@@ -11,7 +11,7 @@
 >
 > **Est. Time**: 35 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 You are reading a training trace for a geometry problem. Only one of ten proofs draws a parallel line through the vertex. It passes. After one update, the probability of the token for “parallel” in that prefix jumps from 0.1 to 0.2. You replay the very same proof. Does that position still push the probability up?
 
@@ -44,7 +44,7 @@ PPO takes the smaller value, 3.6. Increase the probability slightly and the smal
 
 Now flip the sign. PPO takes the more negative value, −6, on the branch where the ratio still has a derivative. CISPO also softens this oversized correction in the opposite direction.
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### Follow the Product Rule Through Stop-Gradient
 
@@ -109,7 +109,7 @@ for epoch in range(epochs):
         optimizer.step()
 ```
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 Split a mini-batch into two micro-batches with 2 and 8 valid actions. If their mean losses are 1 and 3, the correct result is $(2\cdot1+8\cdot3)/10=2.6$. Averaging the two means gives 2. Check this denominator before debugging clipping.
 

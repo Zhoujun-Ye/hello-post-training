@@ -11,7 +11,7 @@
 >
 > **Est. Time**: 40 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 Two agents receive the same issue. The first writes a patch but runs out of time. The second starts in the same directory, runs the tests and passes without editing anything. **What did the reward measure?** Without a clean reset, even a perfectly accurate test can credit the wrong policy behavior.
 
@@ -35,7 +35,7 @@ Follow the arrows backwards from the score. A submission can change the files be
 
 **Try the no-op control.** Of four workspaces, one gets a genuine fix and another inherits it. The scores `[1,1,0,0]` average 0.50. Replay the same actions on independent snapshots: `[1,0,0,0]` averages 0.25. One leaked patch changed the baseline even for the two failures.
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### Five contracts
 
@@ -102,7 +102,7 @@ For a historical patch run both suites on both snapshots. The new tests must exp
 
 For reverse synthesis, start with a unique research answer and remove each evidence hop in turn to test for shortcuts. Or introduce a semantic bug into passing code and write the issue from its trace. For open tasks check both required changes and untouched regions; for prose tie each rubric item to evidence.
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 - [ ] Run a no-op and a known fix on fresh snapshots. Expect failure and success respectively.
 - [ ] Separate public diagnostics from hidden criteria; inspect logs for leaked answers.

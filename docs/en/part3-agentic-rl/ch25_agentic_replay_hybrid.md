@@ -11,7 +11,7 @@
 >
 > **Est. Time**: 35 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 A group of eight attempts fails every test. With binary outcomes, each centered reward is $0-0=0$. At a 5% independent success rate this happens with probability $0.95^8\approx0.663$. The agent needs to see a successful recovery, yet the online baseline needs to describe what the agent **actually sampled**. Can Experience Replay do both?
 
@@ -37,7 +37,7 @@ If instead we replace the fourth failure by a guaranteed win, the mean becomes 0
 
 Put the old trace back on the replay path. Mean action NLL of 2 at weight 0.1 adds 0.2 to the loss. The online mean stays zero. **Share parameters, not the sample used for statistics.**
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 | What changed? | Example | Can a policy ratio fix it? |
 | --- | --- | --- |
@@ -121,7 +121,7 @@ r_t^{\mathrm{mix}}(\theta)=\frac{\pi_\theta(z_t\mid z_{\lt t})}{\mu_\alpha(z_t\m
 
 At $\alpha=0.2$ this caps a single old-policy ratio at 1.25. It does not bound the entire product by 1.25, hold after arbitrary policy drift, or undo outcome filtering. Choosing one policy once per episode also gives a mixture of products, not this product of mixtures.
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 - [ ] Toggle replay on a fixed batch: fresh group membership, mean and advantages should not move.
 - [ ] Mutate the source batch after insertion and check that the buffer did not change.

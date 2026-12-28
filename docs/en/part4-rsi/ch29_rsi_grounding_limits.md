@@ -11,7 +11,7 @@
 >
 > **Est. Time**: 45 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 At the end of round five, the dashboard reads **91.7% coverage**. A colleague wants to ship. You turn off search and the student scores **8.5%**, down from 10.1%. The only rule you changed was to let the verifier accept answer 3 on every training prompt.
 
@@ -39,7 +39,7 @@ flowchart TD
 
 Only $90/189\approx47.6\%$ of accepted samples are correct. Drawing ten times as many from the same distribution multiplies both counts; it does not fix precision. The ten missed solutions matter too: if they use a rare valid strategy, the next model may never see it.
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### 1. Model Collapse: a shrinking cloud with a wandering center
 
@@ -104,7 +104,7 @@ For binary checks let $p^{\star}=\mathbb{P}(R^{\star}=1)$, $f=\mathbb{P}(\hat{R}
 
 For a majority of genuine positives, require $f\lt p^{\star}(1-h)/(1-p^{\star})$ when $0\lt p^{\star}\lt 1$. In the 10,000-candidate example the threshold is about 0.91%. A deterministic checker can stay unchanged while $f$ rises because the policy finds new kinds of wrong answers. Re-estimate rates on current outputs.
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 | Domain | Primary check | What can still pass | Independent audit |
 |---|---|---|---|

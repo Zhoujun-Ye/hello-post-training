@@ -11,7 +11,7 @@
 >
 > **Est. Time**: 35 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 A coding model goes from 40% to 46% on independent tests. Its training data included tests it wrote itself. Did writing tests help? The missing number is what the **same 40% model** would have achieved by spending that entire budget on the original training recipe.
 
@@ -46,7 +46,7 @@ Fork the checkpoint. Give each branch 100 compute units. The upgraded branch spe
 
 The first two comparisons can both be positive while the third is negative. And a gap between search and one try is not a pool of points guaranteed to transfer.
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### What changes between generations?
 
@@ -106,7 +106,7 @@ Divide 6 by 70 alone and you get about 0.086, apparently beating the control. Om
 2. **Can the policy see and trust the distinction?** A harness that hides a failed assertion aliases different states. A reward $R=R^{\star}+\delta$ may favor the wrong action even with perfect observations. Replay failures with richer observations or independent grading before increasing sample count.
 3. **Where does credit land?** A final score repeated over 100 decisions may bury the one useful edit. Inspect step baselines, advantage variance and sign-specific clipping. Test a proposed estimator, schedule or kernel in isolation before attributing gains to the agent that proposed it.
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 > [!WARNING]
 > A uniform group kills the centered outcome term $R_i-\bar{R}$, not every gradient. An uncentered return can still produce sample noise; a teacher can distinguish two failures.

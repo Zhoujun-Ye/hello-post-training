@@ -11,17 +11,17 @@
 >
 > **Est. Time**: 60 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
-Your coding assistant has eight chances to produce a patch overnight. In the editor tomorrow it will have one. Suppose three patches pass the tests and two are identical. Do you keep both copies?
+A coding assistant can test eight candidate patches during training but must propose a single patch at deployment. Three candidates pass, two of them identical. Keeping both copies estimates how often that solution occurs among successful draws. Deduplicating instead gives each distinct observed solution equal weight.
 
-**What distribution should the successor imitate, and how much of the search advantage can it lose?** Expert Iteration separates constructing a better decision rule from fitting it into a model. The same distinction matters when the output is a program, a curriculum or a change to the training code.
+Expert Iteration separates two sources of performance: search changes the distribution of decisions, and fitting determines how closely a single policy can reproduce that distribution. The probability that search finds a repair measures the first process. Only a fresh, unaided attempt measures the student's success.
 
 ## 2. Visual Intuition & Worked Example
 
 ![Figure 13: Sample multiple answers, distill accepted sequences and assess one unaided attempt](../../../assets/figures/fig13_rsi_search_distill.svg)
 
-The filter on the left changes two things: which prompts supply examples and how often each solution appears among them. The curves on the right are illustrative. The student still needs its own test.
+Figure 13 distinguishes the probability that a prompt supplies any training data from the frequencies of solutions conditional on acceptance. The curves illustrate possible learning outcomes, not measurements of the student.
 
 Suppose three answers A, B, C have probabilities $(0.6,0.3,0.1)$ and only B and C pass. One draw succeeds with probability 0.4. Four independent draws find at least one success with probability $1-0.6^4=0.8704$. But the **first passing answer**, conditional on success, is B 75% of the time and C 25%, not 50:50.
 
@@ -36,11 +36,11 @@ Suppose three answers A, B, C have probabilities $(0.6,0.3,0.1)$ and only B and 
 
 Here $N$ caps attempts. In the exercise interface, `k` counts attempts and `N` counts prompts before the split.
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### 1. Search-Verify-Distill: construct the teacher
 
-Fix $x$, abbreviate the old policy by $\pi$, let $R$ be binary and $p=\sum_y\pi(y)R(y)\gt 0$. For a passing $y$, sum over the position of the first success:
+Fix $x$, abbreviate the old policy by $\pi$, let $R$ be binary and $p=\sum_y\pi(y)R(y)\gt 0$. For a passing $y$ to be the first success on draw $j+1$, the first $j$ independent draws must fail, and the next must equal that particular answer. The events for different positions are disjoint. Summing the geometric series gives
 
 ```math
 \mathbb{P}(\text{first pass is }y)=\pi(y)\sum_{j=0}^{N-1}(1-p)^j
@@ -54,7 +54,9 @@ T_{\mathrm{RS}}(y\mid x)=\frac{\pi(y\mid x)\mathbf{1}[R(x,y)=1]}{p(x)},\qquad
 \mu_{\mathrm{solved}}(x)\propto\mu(x)[1-(1-p(x))^N].
 ```
 
-When $p=0$, there is no support and hence no target. For analysis only, leave those prompts unchanged. Since $R^2=R$, the ideal conditional reward is $p/p=1$ elsewhere. Thus the ideal search gain is $\mathbb{E}_ \mu[(1-p)\mathbf{1}[p\gt 0]]$. Tiny positive $p$ gives a huge ideal gap but almost no finite-budget data.
+When $p=0$, rejection sampling supplies no target. For analysis only, extend the teacher to these prompts by retaining the old policy. On the remaining prompts $R^2=R$, so substituting the teacher into the expected reward gives $\sum_y\pi(y)R(y)^2/p$, which reduces to $p/p=1$. The ideal gain is therefore $\mathbb{E}_ \mu[(1-p)\mathbf{1}[p\gt 0]]$.
+
+This gain assumes access to the conditional teacher wherever $p$ is positive. A budget of four with a single-draw success rate of 0.001 covers only about 0.4% of such prompts. In particular, coverage minus base success is a finite-search improvement, not the ideal teacher gain.
 
 For graded rewards, a soft alternative is the Gibbs tilt. Here $\beta$ is **inverse temperature**:
 
@@ -71,7 +73,7 @@ At zero we recover $\pi$. For binary rewards the passing mass is $pe^\beta/(1-p+
 =\mathrm{Var}_{T_\beta}(R)\ge 0.
 ```
 
-An even more useful identity follows by averaging $\log(T_\beta/\pi)=\beta R-\log Z$ under both distributions and subtracting. For $\beta\gt 0$:
+Averaging $\log(T_\beta/\pi)=\beta R-\log Z$ under the tilted distribution gives the forward KL. Averaging the same expression under the original policy gives the negative reverse KL. Subtraction cancels the log normalizer. For $\beta\gt 0$,
 
 ```math
 \mathbb{E}_{T_\beta}R-\mathbb{E}_{\pi} R
@@ -93,7 +95,7 @@ Freeze the search teacher $T$. Project onto the policy class $\Pi$ by minimizing
 
 The first term is negative teacher entropy, constant in $q$. Hence maximum likelihood on verified samples approximates forward-KL projection (RFT). OPD instead queries a teacher along student prefixes; online RLVR can use fresh failures as well as successes. STaR can rationalize failed attempts given the correct answer; Exercise 38 does not.
 
-**Check the length convention.** Sequence likelihood sums token log probabilities. Exercise 38 divides that sum by the valid response length. For unequal lengths this changes the weight of each sequence, so the exercise loss is not the exact sequence KL below.
+The projection uses the log probability of an **entire sequence**, a sum over tokens. Exercise 38 divides each sum by its own response length and averages only over solved prompts. Both choices affect the distribution of training weight. The following guarantee concerns the resulting student's actual sequence distribution, regardless of how it was fitted.
 
 How much reward can the fitted student lose? For $0\le R\le1$, subtract $1/2$ because $\sum_y(T-q)=0$. Then use Pinsker's inequality:
 
@@ -103,7 +105,18 @@ How much reward can the fitted student lose? For $0\le R\le1$, subtract $1/2$ be
 =D_{\mathrm{TV}}(T,q)\le\sqrt{D_{\mathrm{KL}}(T \parallel q)/2}.
 ```
 
-Average over the **same** $\mu$ and apply Jensen to the concave square root. Write $\varepsilon=\mathbb{E}_ {\mu} D_{\mathrm{KL}}(T \parallel q)$ and $J(q)=\mathbb{E}_ {\mu,q}R$. Add and subtract the teacher score:
+Use natural logarithms and the **same** prompt law $\mu$ throughout. Write $\varepsilon=\mathbb{E}_ {\mu} D_{\mathrm{KL}}(T \parallel q)$ and $J(q)=\mathbb{E}_ {\mu,q}R$. The absolute value of the average gap cannot exceed the average absolute gap. The pointwise bound above and Jensen's inequality for the concave square root then give
+
+```math
+\begin{aligned}
+|J(T)-J(q)|
+&\le \mathbb E_{x\sim\mu}\left|\mathbb E_{T(\cdot\mid x)} R-\mathbb E_{q(\cdot\mid x)} R\right|\\
+&\le \mathbb E_{x\sim\mu}\sqrt{D_{\mathrm{KL}}(T(\cdot\mid x)\parallel q(\cdot\mid x))/2}
+\le \sqrt{\varepsilon/2}.
+\end{aligned}
+```
+
+Adding and subtracting the teacher score gives an exact decomposition. Only the last step replaces the signed projection loss by an upper bound:
 
 ```math
 J(q)-J(\pi)=\underbrace{J(T)-J(\pi)}_{\Delta_{\mathrm{search}}}
@@ -112,7 +125,17 @@ J(q)-J(\pi)=\underbrace{J(T)-J(\pi)}_{\Delta_{\mathrm{search}}}
 
 A gap of 0.12 and residual KL of 0.02 nats guarantee at least 0.02 gain under these assumptions. A negative bound is inconclusive. Training cross-entropy is not residual KL, and neither a different grader nor a new task distribution inherits this guarantee.
 
-### 3. What persists: curriculum, archive or researcher?
+For a binary verifier there is a sharper special case. Suppose the teacher passes with probability one on every prompt under evaluation. Let $a(x)$ be the student's passing probability and $q_+$ its conditional distribution over passing sequences. On the teacher's support, $q=a(x)q_+$. With finite KL, substitution gives
+
+```math
+D_{\mathrm{KL}}(T\parallel q)
+=-\log a(x)+D_{\mathrm{KL}}(T\parallel q_+)
+\ge -\log a(x).
+```
+
+Thus $a(x)$ is at least the exponential of the negative per-prompt KL. Averaging and using convexity of the exponential gives $J(q)\ge e^{-\varepsilon}$. The second KL measures disagreement **among passing answers**. It can be large even when the student always passes. This special case does not cover prompts on which the teacher can fail.
+
+### 3. Curriculum, archive and policy improvements
 
 In self-play, validate and deduplicate proposed tasks near $0\lt \hat{p}_ k(x)\lt 1$, search them, fit verified targets, then compare with a fixed-pool run. A measured zero in a small pilot is not proof of zero support. Keep old task families in validation.
 
@@ -131,18 +154,36 @@ An empty valid set keeps the old best. Even frozen weights enjoy this guarantee.
 | Better proposer | Reset both models to the same archive and hidden inputs |
 | Better research loop | Compare validated stack improvements per total cost across generations against frozen training |
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 A response `[5, 0, 0]` can have mask `[True, True, False]`. The first zero ends the answer; the second is padding. Reconstructing validity with `ids != 0` silently discards the EOS training signal.
 
-> [!WARNING]
-> Pooling every passing sample weights easy prompts more. Equal solved-prompt weighting removes the extra multiplicity across prompts, not the probability of missing a prompt entirely.
+Let $S$ be the set of solved training prompts, $P_i$ the indices of passing draws for prompt $i$, and $L_{ij}$ the valid length of a passing response. For a nonempty solved set the empirical loss is
 
-> [!TIP]
-> If a kernel takes 10% of runtime, doubling its speed saves only 5% end to end. Retest research edits at full scale, including rollout and I/O, and charge rejected experiments too.
+```math
+\mathcal L=
+-\frac{1}{|S|}\sum_{i\in S}
+\frac{1}{|P_i|}\sum_{j\in P_i}
+\frac{1}{L_{ij}}\sum_{t=1}^{L_{ij}}
+\log q_\theta(y_{ijt}\mid x_i,y_{ij,\lt t}).
+```
 
-> [!NOTE]
-> Independent validation can gate promotion in a full system. The exercise's `heldout` split is for reporting only, never for that gate.
+With two solved prompts contributing three passes and one pass, the first three sequences each receive weight 1/6, the fourth 1/2. Pooling all passes would give each 1/4. In the following audit, `owner` maps each accepted row to its prompt; `nll` contains only accepted rows from differentiable replay.
+
+```python
+# accepted: [B, k]; valid, nll: [number of passes, T]
+counts = accepted.detach().sum(1)
+solved = counts.gt(0)
+if solved.any():
+    length = valid.sum(1)
+    row_weight = 1.0 / (solved.sum() * counts[owner])
+    token_weight = row_weight[:, None] / length[:, None]
+    weight = (token_weight * valid).detach()
+    assert torch.allclose(weight.sum(), weight.new_tensor(1.0))
+    loss = (nll[valid] * weight[valid]).sum()
+```
+
+Equal weight per solved prompt corrects multiplicity within this batch, not missing coverage. When no prompt is solved, skip replay and the optimizer step. The held-out split measures unaided performance before and after training; using it to select a checkpoint would change the evaluation protocol.
 
 ## 5. Hands-On Exercises & Self-Check
 
@@ -203,7 +244,7 @@ The archive contains a better artifact. A tie after resetting the parents does n
 - Projection error can consume the search gain. The bound requires the same reward and task distribution.
 - Exercise 38 keeps duplicates and averages valid tokens, then passes per prompt, then solved prompts.
 
-What if the verifier lets one wrong answer through? Chapter 29 changes just that rule.
+Chapter 29 examines how verifier errors change the distribution that the student learns.
 
 **Further reading**
 

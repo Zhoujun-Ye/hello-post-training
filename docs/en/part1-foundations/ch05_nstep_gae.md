@@ -8,7 +8,7 @@
 > **Prerequisites & Exercises**: Chapters 03–04 and geometric series. Complete Exercise 05.<br>
 > **Est. Time**: 50 min
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 Chapter 04 left us with an odd trace. The answer passed, yet the second token got a one-step advantage of $-0.1$. Send half the final surprise of $+0.4$ back one step and the estimate becomes $-0.1+0.5\cdot0.4=+0.1$. **Same answer, same rewards, opposite sign.**
 
@@ -42,7 +42,7 @@ There is a shortcut. Use the TD errors $(0.3,-0.1,0.4)$ and read from right to l
 
 The match is exact, not a numerical coincidence. We will derive it twice, once by canceling values and once by counting how often each residual enters the mixture.
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### An n-step return leaves only two boundary values
 
@@ -182,7 +182,7 @@ return advantages, value_targets
 
 This takes $O(T)$ time and constant working space per row beyond outputs. For an independent check, explicitly accumulate at most $n$ rewards per start. Stop immediately after a terminal reward; otherwise add the discounted value at the first unseen state, even if the window ended early.
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 > [!WARNING]
 > **A window end is not a terminal state.** For a last reward of 0, current value 0.4, next value 0.7 and $\gamma=1$, an open window gives advantage 0.3 and target 0.7. A terminal transition gives $-0.4$ and 0. Reset both bootstrap and residual carry at termination, never the immediate reward. Even $\lambda=1$ can retain bootstrap bias in an open window.

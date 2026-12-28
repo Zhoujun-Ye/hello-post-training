@@ -11,7 +11,7 @@
 >
 > **Est. Time**: 30 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 A coding agent passes every exercise in its pool. Repeating the suite produces plenty of tokens and no within-task contrast. Meanwhile each new build takes minutes. These are different bottlenecks: **Self-Play changes which tasks we try; a World Model changes where we try them.** Neither gets to redefine success.
 
@@ -34,7 +34,7 @@ Imagine proposing a parser repair. Four clean attempts get `[1,0,1,0]`. The solv
 
 The lower loop starts from a real failing build, simulates several edits and sends candidates back to the sandbox. **A predicted `PASS` never enters the four real grades above.**
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### A curriculum, not a zero-sum game
 
@@ -112,7 +112,7 @@ D_{\mathrm{TV}}(P^{(m)},P^{(m-1)})=
 
 For unit terminal reward and per-turn error at most 0.02 on real visits, five turns give an upper bound of 0.10, not a prediction of 10% loss. With bounded rewards every turn, apply the bound to each prefix: $\sum_{k=1}^T k=T(T+1)/2$ explains the quadratic worst-case scaling.
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 - [ ] Fix group size when comparing proposers so sampling noise does not reward a change of budget.
 - [ ] Compare predicted replies and real exit codes separately for unfamiliar flags.

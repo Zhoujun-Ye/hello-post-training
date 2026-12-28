@@ -1,6 +1,6 @@
 **简体中文** · [English](../../en/part2-post-training/ch09_grpo.md) · [教程目录](../README.md) · [仓库主页](../../../README.md)
 
-# 第 09 章 · GRPO：同一道题，多试几次
+# 第 09 章 · GRPO：组内比较与回答长度
 
 > [!NOTE]
 > **核心问题**：没有 critic 时，如何用同题的其他回答衡量一次尝试？
@@ -11,11 +11,15 @@
 >
 > **预计用时**：约 60 分钟。
 
-## 1. 为什么需要它？一个真实场景
+## 1. 问题背景与核心直觉
 
 一道难题得 0.6 分可能很出色，简单题得 0.6 分却可能很糟。PPO 训练 critic 估计前缀价值。Group Relative Policy Optimization（GRPO）换了个比较对象：**同一策略在同一道题上的其他尝试表现如何？** 省去价值模型的显存和训练开销，代价是多次生成，并且只知道整条回答赢没赢。
 
-## 2. 一图看懂与直觉推导
+回想第 01 章的分支实验。那时我们把程序复制到同一个光标位置，再指定下一步。这里的四份程序却只保证题目相同。第一份也许用二分查找，第二份从头遍历，到了第十个 token，它们已经在回答不同的局部问题。
+
+因此，同题平均分可以告诉我们“这次尝试比平常好多少”，却不能告诉我们“写到第十步时，换一个词能好多少”。理解这层区别，才能判断一个组内优势究竟给了模型什么信息。
+
+## 2. 图解与数值示例
 
 ![图 07：一次成功、三次失败的组内优势，以及回答长度对词元权重的影响](../../../assets/figures/fig07_grpo_group_advantage.svg)
 
@@ -32,9 +36,11 @@ RLOO               1.000   -0.333   -0.333   -0.333
 
 第一条对照其余三条时，基线为零。第二条对照其余三条时，基线是三分之一。GRPO 则让所有人共用同一个均值和标准差。三行优势符号相同，并不意味着跨题权重相同。
 
-## 3. 核心数学与算法拆解
+再做一道题，这次恰好两对两错。成功样本减均值后是 0.5，除以标准差 0.5，得到 1。两道题各拿出一条正确回答，验证器都给了满分，GRPO 却给前一条约 1.73 倍的权重。要理解这个差别，需要先把标准差写成通过率的函数。
 
-### 组内标准化到底放大了什么？
+## 3. 数学推导与算法原理
+
+### 二元奖励的组内方差
 
 给定 $x$，从 $b=\pi_{\theta_{\mathrm{old}}}$ 独立采样 $G$ 条，验证得到 $R_i$。用总体标准差，优势广播到有效 token：
 
@@ -44,7 +50,21 @@ RLOO               1.000   -0.333   -0.333   -0.333
 \hat{A}_{i,t}=\hat{A}_i=\frac{R_i-\bar{R}}{\hat{\sigma}+\delta}.
 ```
 
-二元奖励有 $R_i^2=R_i$，所以 $\hat{\sigma}^2=\hat{p}-\hat{p}^2$，其中 $\hat{p}=\bar{R}$。混合组中忽略很小的 $\delta$ 可得
+对二元奖励， $\hat{p}=\bar{R}$ 就是这一组通过的比例。它是一次抽样得到的数，别把它当成模型在这道题上的真实成功概率。先展开平方，保留中间的交叉项：
+
+```math
+\begin{aligned}
+\hat{\sigma}^2
+&=\frac{1}{G}\sum_i(R_i^2-2\hat{p}R_i+\hat{p}^2)\\
+&=\frac{1}{G}\sum_i R_i^2-2\hat{p}\left(\frac{1}{G}\sum_i R_i\right)+\hat{p}^2\\
+&=\hat{p}-2\hat{p}^2+\hat{p}^2\\
+&=\hat{p}(1-\hat{p}).
+\end{aligned}
+```
+
+第三行只用到 0 和 1 的平方等于自身，即 $R_i^2=R_i$。所以 $\hat{\sigma}^2=\hat{p}-\hat{p}^2$。例子里方差为 3/16，开方才是约 0.433 的标准差。这里除以组大小而非组大小减一，因为要描述手上这四份回答的离散程度。
+
+在有对有错的组里，暂时忽略很小的 $\delta$。成功时分子是 $1-\hat{p}$，失败时分子是 $-\hat{p}$。分别除以 $\sqrt{\hat{p}(1-\hat{p})}$，约去一个平方根因子：
 
 ```math
 \hat{A}_{\mathrm{pass}}=\sqrt{\frac{1-\hat{p}}{\hat{p}}},\qquad
@@ -52,6 +72,8 @@ RLOO               1.000   -0.333   -0.333   -0.333
 ```
 
 唯一一次成功得到 $\sqrt{G-1}$。这是对**已出现的**稀有成功加权。全对或全错时分子全为零，加稳定项也造不出对比，只有额外的 KL 项等仍可能起作用。
+
+还有一个对称的结论：三对一错时，唯一的失败得到约 −1.73。标准化放大的是组内少数一方。若这次失败恰好是测试环境超时，这个错误信号也会一起被放大。
 
 ### 从回答优势到 token 梯度
 
@@ -67,7 +89,26 @@ J=\mathbb{E}\left[\frac{1}{G}\sum_i\frac{1}{L_i}\sum_{t=1}^{L_i}
 \left(F(r_{i,t},\hat{A}_{i})-\beta k_3(u_{i,t})\right)\right].
 ```
 
+仔细看两个平均的次序。先把第 $i$ 条回答里的收益加起来，除以这条回答实际用掉的 $L_i$ 个 token，才对 $G$ 条回答平均。在采样起点，比值为 1，落在裁剪区间内部。把采样记录、长度和优势都固定，暂时关掉 KL，单条记录对组目标的梯度贡献为
+
+```math
+\begin{aligned}
+\nabla_\theta J_i
+&=\frac{1}{G L_i}\sum_t\hat{A}_i\nabla_\theta r_{i,t}\\
+&=\sum_t\frac{\hat{A}_i}{G L_i}\nabla_\theta\log\pi_\theta(y_{i,t}\mid s_{i,t})
+\qquad (r_{i,t}=1).
+\end{aligned}
+```
+
 在采样起点，不计 KL，利用 $\nabla_\theta r=r\nabla_\theta\log\pi_\theta$，每个 token 的 score 系数为 $\hat{A}_ i/(G L_i)$。同优势下，20 个 token 的正确答案比 100 个 token 的正确答案每步强化强五倍。反过来，长错答每步受罚更轻。这是 Length Bias，不是模型已经学会判断哪一步错了。
+
+这种加权甚至会改变对同一个前缀的学习。设一对回答开头完全一样，优势分别为 +1 和 −1，长度分别为 2 和 8。对共同的第一个 token，两条 score 向量完全相同。若按序列求和，它们的贡献抵消；按回答取均值后，留下的系数却是
+
+```math
+\frac{1}{2}\left(\frac{1}{2}-\frac{1}{8}\right)=\frac{3}{16}.
+```
+
+交换两条回答的长度，系数就变成负数。我们没有得到任何关于这个共同开头的新证据，变的只是后缀长度。第 10 章会用同一对回答比较几种不同的分母。
 
 ```text
 responses, mask, log_old = cached_sample_groups(actor, prompts, attention_mask, G)
@@ -105,7 +146,7 @@ R_i-b_{-i}=\frac{G}{G-1}(R_i-\bar{R}).
 | REINFORCE++ (18) | 全批词元回报白化 | 词元均值 | 奖励中的 k1 |
 | Baseline (15) | 逐题中心化，全批回答标准化 | 词元均值 | 损失中的 k2 |
 
-### 采样预算和覆盖率为什么会错位？
+### 固定采样预算下的混合组与覆盖率
 
 单次成功率为 $p$，扣除全对和全错即可得到混合概率。预算为 $B$ 次生成时，期望混合组数还要乘上能采的题数：
 
@@ -114,7 +155,9 @@ q_G(p)=1-p^G-(1-p)^G,\qquad
 \mathbb{E}[N_{\mathrm{mixed}}]=\lfloor B/G\rfloor\mathbb{E}_x[q_G(p_x)].
 ```
 
-例如 $B=32,p=0.5$， $G=2$ 得 8 组， $G=4$ 只得 7 组。每题更容易获得对比，不等于总对比更多。再看 $f_k(p)=1-(1-p)^k$，它单调且在 $k\gt 1$ 时为凹函数：
+例如 $B=32,p=0.5$， $G=2$ 得 8 组， $G=4$ 只得 7 组。每题更容易获得对比，不等于总对比更多。再看 $f_k(p)=1-(1-p)^k$，它单调且在 $k\gt 1$ 时为凹函数。
+
+这里的覆盖率是同一题独立尝试 $k$ 次至少成功一次的概率。两次都错才会使 Pass@2 失败；而两次都对虽然对覆盖率有利，却给不出组内对比。这就是两个指标衡量不同事情的原因。对 $f_k$ 用 Jensen 不等式，再对每道题的概率变化做一阶展开：
 
 ```math
 \mathbb{E}_x[f_k(p_x)]\le f_k(\mathbb{E}_x[p_x]),\qquad
@@ -123,7 +166,27 @@ q_G(p)=1-p^G-(1-p)^G,\qquad
 
 两题从 $(0.4,0.4)$ 变到 $(0.9,0)$，平均 Pass@1 从 0.4 升到 0.45，Pass@2 却从 0.64 降到 0.495。固定独立解码下，反转意味着有题退步，不证明题内多样性减少。恰在 $p$ 近零、覆盖率边际收益接近 $k$ 时，混合概率也接近零。
 
-## 4. 工程实战与常见踩坑
+## 4. 从公式到代码与工程细节
+
+下面不重写完整的 GRPO 损失，而是测量它在采样起点给各位置的系数。设 `shift` 是选中 token 的对数概率增量。比值在零点的导数为 1，所以用增量的一阶项就能读出这些系数。两组各四条回答，第二组全对。
+
+```python
+import torch
+
+reward = torch.tensor([[1., 0., 0., 0.], [1., 1., 1., 1.]])
+length = torch.tensor([[2, 4, 2, 1], [2, 2, 2, 2]])
+valid = torch.arange(4) < length[..., None]          # [B, G, T]
+d = reward - reward.mean(1, keepdim=True)
+scale = d.square().mean(1, keepdim=True).sqrt()
+a = (d / (scale + 1e-6)).detach()                    # [B, G]
+shift = torch.zeros(valid.shape, requires_grad=True)
+per_row = shift.masked_fill(~valid, 0).sum(-1) / valid.sum(-1)
+gain = (a * per_row).sum() / a.numel()               # B times G
+coeff, = torch.autograd.grad(gain, shift)
+torch.testing.assert_close(coeff.sum(-1), a / a.numel())
+```
+
+比较第一组的第二、三条回答。两条都错，前者长度是后者的两倍，`coeff` 中每个有效位置的绝对值只有一半。沿最后一维求和，二者又相等。第二组虽然系数全零，却仍占外层分母的一半；删掉它再求均值，第一组的系数就会翻倍。
 
 若三条回答含 EOS 的长度分别为 1、3、2，生成时的活跃行数应为 3、2、1。第二次缩批时保留的是当前两行中的第一行，而不是原批次的第一个样本。缓存行一旦错位，同题优势仍可能看起来正常。
 
@@ -133,7 +196,7 @@ q_G(p)=1-p^G-(1-p)^G,\qquad
 > [!TIP]
 > 末步算错也会让前面正确的推导一起受罚。排查时分开记录混合率、答案长度和验证器错误，别只盯平均奖励。
 
-## 5. 动手实现与互动自测
+## 5. 配套练习与思考题
 
 - [15_grpo.py](../../../exercises/15_grpo.py) · [测试](../../../tests/test_15_grpo.py) · [参考实现](../../../reference/15_grpo.py)
   `group_advantages`, `grpo_loss`, `rloo_advantages`, `rloo_loss`, `reinforce_plus_plus_advantages`, `reinforce_plus_plus_loss`, `reinforce_plus_plus_baseline_advantages`, `reinforce_plus_plus_baseline_loss`
@@ -207,13 +270,11 @@ bash run-test 19
 
 ## 6. 本章小结与延伸阅读
 
-- 组内标准化放大已观察到的稀有成功，全同组没有相对信号。
-- RLOO 求和，GRPO 先取回答内均值，REINFORCE++ 先在全批白化词元回报。
-- 增加每题尝试次数会挤占其他题的预算。
+四次尝试里唯一的成功得到了约 1.73 的优势。这个数来自同题的另外三次失败，无法定位某一步的功劳。把它分配给各个 token 时，回答长度又进入了分母，甚至能让两条回答完全相同的开头留下净梯度。解释一次更新，要把组内对比和回答内归约分开看。
 
 如果全错组占满批次，长错答又只受到很小的逐步惩罚，该改采样还是改分母？第 10 章对比 DAPO 与 Dr. GRPO。
 
-**延伸阅读**
+读 DeepSeekMath 的目标时，先圈出回答长度所在的位置。再看关于覆盖率与验证误差的延伸材料，区分“能采到正确回答”和“能可靠识别这份回答”。
 
 [DeepSeekMath](https://arxiv.org/html/2402.03300#S4.SS1) · [ScaleRL](https://arxiv.org/html/2510.13786#S5) · [Yue et al.](https://arxiv.org/abs/2504.13837) · [Verifier errors](https://arxiv.org/html/2605.25252v1) · [OpenRLHF](https://openrlhf.readthedocs.io/en/latest/agent_training.html) · [算法索引](../../../ALGORITHMS.md)
 

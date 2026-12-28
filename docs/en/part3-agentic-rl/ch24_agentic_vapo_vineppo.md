@@ -11,7 +11,7 @@
 >
 > **Est. Time**: 45 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 A diagnostic returns no reward, but reveals the exact failing line. **How much better are our prospects now?** If repeated states are scarce, we can predict the value on each side of a turn or measure it with fresh continuations. Both keep the terminal verifier fixed. Paying a bonus for diagnostics changes what the agent is trying to maximize.
 
@@ -36,7 +36,7 @@ Follow the solid path. Add the reward to the next value, then subtract the curre
 
 Now take the dotted paths. One of four continuations passes before diagnosis and three pass after, giving $3/4-1/4=0.5$. This separate sample estimates a one-step change. It need not match the critic’s 0.4 TD residual or the 0.475 that also uses later residuals.
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### Turn-Level GAE: two different stopping rules
 
@@ -123,7 +123,7 @@ For example, one pass in four before diagnosis and three in four after gives an 
 
 This changes both returns and TD targets. A potential difference $\gamma\Phi(h_{k+1})-\Phi(h_k)$ telescopes to a fixed initial offset with zero terminal potential. A bonus per test call does not: six redundant calls at 0.2 each can beat a unit reward for a fix without bonuses when undiscounted. PRIME learns implicit process signals from outcome labels, but learning a proxy does not guarantee this cancellation.
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 - [ ] Test termination and truncation on the same final observation. Only termination zeros its value.
 - [ ] Set the first reward after reset to a huge number. Earlier episode advantages must not change.

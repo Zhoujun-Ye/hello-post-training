@@ -8,7 +8,7 @@
 > **Prerequisites & Exercises**: Chapters 02–03. Revisit the one-step cases of Exercise 05.<br>
 > **Est. Time**: 45 min
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 Replay the binary search from Chapter 01 in slow motion. The loop looks promising. An extra equals sign makes you worry about duplicates. A few lines later, the model adds a backward scan and passes. Now cover the final result. At what point did your forecast change?
 
@@ -61,7 +61,7 @@ flowchart TD
 
 Follow the two arrows out of the TD error for token 2. The critic pulls its prediction of 0.7 toward 0.6. The actor weights the log-probability gradient of this choice by −0.1. The loops show which models the next round will use. **They are not paths for backpropagation.**
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### Prediction: observe the end or bootstrap?
 
@@ -190,7 +190,7 @@ repeat:
     theta += actor_lr * actor_grad
 ```
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 > [!WARNING]
 > **An inaccurate critic can bias the actor.** Conditional advantage error is $\gamma\mathbb{E}[e(S_{t+1})\mid s,a]-e(s)$. The current error acts as an action-independent baseline and disappears in the expected score product. The successor error can depend on the token and survives. Chapter 05 moves that bootstrap farther away.

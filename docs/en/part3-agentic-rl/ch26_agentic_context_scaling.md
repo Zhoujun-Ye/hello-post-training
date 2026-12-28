@@ -11,7 +11,7 @@
 >
 > **Est. Time**: 30 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 An agent has enough budget for 24 tool calls. It can spend them following one lead or exploring several. But a call that dumps 8,000 lines may make every later decision harder. **Which evidence should survive, and when is a fresh attempt worth more than another turn?** Neither question requires changing the policy gradient estimator.
 
@@ -41,7 +41,7 @@ The top half is a handoff within one attempt. The bottom half plans the next bat
 
 **Context rot** can start before the hard limit. The harness can return a minimal diff, cap verbose outputs and retain retrieval pointers. The policy can ask for a line range or a focused test instead of a directory dump. A useful decision rule: reason internally if the needed facts are present; call a tool when an unknown fact could change the next action.
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### Memory Folding: preserve beliefs, not wording
 
@@ -125,7 +125,7 @@ Submission needs both events: a correct candidate exists and the selector picks 
 
 Suppose $\eta(4)=0.75$ and $\eta(2)=0.95$. Four attempts now deliver only $0.75(0.7599)\approx57.0\%$, while two deliver $0.95(0.6975)\approx66.3\%$. The best choice flips without changing a single rollout. Improving selection can be worth more than sampling again.
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 - [ ] Ask a second reader to recover the constraint, latest evidence and missing test from the summary alone.
 - [ ] Follow the log pointer once. Verify it is accessible and refers to the same revision.

@@ -11,7 +11,7 @@
 >
 > **Est. Time**: 40 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 The task is to return the first valid element in a list. In every training example the first element happens to be valid. The model submits `return items[0]`. Every test turns green. Put a missing value first and the right answer second, and the program immediately fails.
 
@@ -51,7 +51,7 @@ Read across the rows first. The false positive rate is $12/60=20\%$ and the fals
 
 The proxy reports $48/100$ against true accuracy $40/100$. Twelve extra passes minus four misses leave a gap of eight percentage points.
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### From Audit Counts to Mean Bias
 
@@ -127,7 +127,7 @@ Split a rubric into binary criteria $c_j$ with $R=\sum_{j=1}^K w_jc_j$. Log cont
 
 This self-verification loop needs a generator–verifier gap: checking a candidate must genuinely be easier than finding one. For open tasks, defining a reliable criterion may be as hard as solving the problem.
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 For the list task, add a case where the first entry is missing and the second is valid. Reserve a separate set of cases that never enter the reward. The first change closes a known loophole; the second can reveal the next one.
 

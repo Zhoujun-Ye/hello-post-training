@@ -11,7 +11,7 @@
 >
 > **Est. Time**: 30 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 Give one student two assignments: prove that a sorting procedure terminates, then implement it so it passes the tests. The proof takes a few lines. The program, including a debugging trace, runs to pages. Each teacher grades one submission. Coding improves while proofs stall. Would you inspect the teachers first, or the call to `mean`?
 
@@ -32,7 +32,7 @@ Read only the bottom of Figure 09 this time, from right to left. One student rec
 
 There are $100+900=1000$ actions. Code supplies $900/1000=0.9$ of them. Give every annotation a vote and the long answer gets eight hundred extra votes. Average within each response first and the teachers split the weight equally. These are averaging coefficients, not gradient norm shares. Opposing gradients can even cancel.
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### Route Before Taking Expectations
 
@@ -100,7 +100,7 @@ To see the limit, the numerator tends to $\sum_d P(d)\bar{L}_ d\bar{g}_ d$ and t
 | Response first | $1/(N L_i)$ | More actions split the same response share |
 | Flat token mean | $1/\sum_j L_j$ | All actions count equally, so the longer response gains share |
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 Could the coding update be hurting proofs? At one checkpoint, compute each domain's gradient separately. Take a descent step of size $\eta$ on domain a alone. To first order, the change in domain b is:
 

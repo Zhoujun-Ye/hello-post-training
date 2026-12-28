@@ -11,7 +11,7 @@
 >
 > **Est. Time**: 50 minutes.
 
-## 1. Why This Matters: A Concrete Scenario
+## 1. Motivation & Core Intuition
 
 The program from Chapter 16 finally finishes its tests. Policy version 40 generated it. By the time the learner picks it up, the model is at version 43. Suspecting a queue delay, you put both engines back on version 40 and replay exactly the same prefix.
 
@@ -42,7 +42,7 @@ Now follow the action through the system and locate each measurement.
 
 For lengths 100, 100, 100 and 1700 the mean is 500, yet equal-speed synchronous decoding waits 1700 steps. Only one sequence remains for the last 1600. Reducing the mean need not fix that tail.
 
-## 3. Core Math & Algorithm Breakdown
+## 3. Mathematical Formulation & Algorithm
 
 ### Budget Memory Before Choosing Concurrency
 
@@ -148,7 +148,7 @@ Read from the inside out. The PPO minimum acts on the lag ratio, with the advant
 
 With $c=1.3,\epsilon=0.1,A=1$, gain is $1.3\times1.1=1.43$. Clipping the total ratio instead gives 1.1. Truncation trades bias for variance control; it cannot turn an entire stale trajectory into a fresh sample.
 
-## 4. Engineering Insights & Common Pitfalls
+## 4. From Math to Code & Engineering Details
 
 Log delays alongside probability differences. If queues and version gaps grow while same-snapshot engine ratios stay steady, investigate throughput and publication frequency. If the factor of 1.5 survives an empty queue, faster synchronization will not fix it.
 
