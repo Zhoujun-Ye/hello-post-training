@@ -79,7 +79,7 @@ The textbook reward-level KL version maximizes this valid-token mean, with $V^{\
 
 The exercises additionally clip the critic: set $v_c=v_0+\mathrm{clip}(v-v_0,-\epsilon,\epsilon)$ and minimize $\frac{1}{2}\max((v-V^{\star})^2,(v_c-V^{\star})^2)$. Taking the smaller gain and larger error both discount apparent improvements.
 
-Full-vocabulary entropy $\mathcal{H}(p)=-\sum_v p(v)\log p(v)$ encourages exploration. Write $g=\nabla_\theta\log p$. Since $\mathbb{E}_{p}[g]=\nabla_\theta 1=0$, the product rule gives $\nabla_\theta\mathcal{H}=-\mathrm{Cov}_p(\log p,g)$. Entropy is task-blind; too much can dilute successful trajectories.
+Full-vocabulary entropy $\mathcal{H}(p)=-\sum_v p(v)\log p(v)$ encourages exploration. Write $g=\nabla_\theta\log p$. Since $\mathbb{E}_ {p}[g]=\nabla_\theta 1=0$, the product rule gives $\nabla_\theta\mathcal{H}=-\mathrm{Cov}_ p(\log p,g)$. Entropy is task-blind; too much can dilute successful trajectories.
 
 ### k1/k2/k3 Estimator: Right value, right gradient?
 
@@ -89,7 +89,7 @@ The reference $q=\pi_{\mathrm{ref}}$ stays fixed across batches. At a fixed pref
 k_1=\ell,\qquad k_2=\frac{1}{2}\ell^2,\qquad k_3=u-1-\log u.
 ```
 
-A draw of $k_1$ can be negative; $k_2$ is a local quadratic approximation. Since $\log u\le u-1$ and $\mathbb{E}_{p}[u]=1$, $k_3$ is nonnegative and, like $k_1$, unbiased for the value of $D_{\mathrm{KL}}(p \parallel q)$. Yet with the draw fixed, $\nabla_\theta u=-ug$, hence
+A draw of $k_1$ can be negative; $k_2$ is a local quadratic approximation. Since $\log u\le u-1$ and $\mathbb{E}_ {p}[u]=1$, $k_3$ is nonnegative and, like $k_1$, unbiased for the value of $D_{\mathrm{KL}}(p \parallel q)$. Yet with the draw fixed, $\nabla_\theta u=-ug$, hence
 
 ```math
 \mathbb{E}_{p}[\nabla_\theta k_3]=\mathbb{E}_{p}[(1-u)g]=-\mathbb{E}_{q}[g]

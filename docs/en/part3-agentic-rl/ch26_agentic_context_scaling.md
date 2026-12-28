@@ -45,7 +45,7 @@ The top half is a handoff within one attempt. The bottom half plans the next bat
 
 ### Memory Folding: preserve beliefs, not wording
 
-A learned Compaction action such as `<fold_memory>` maps $h_k$ to $\tilde{h}_k=\mathcal{C}(h_k)$ with $\tilde{L}_k\ll L_k$. For dense full-sequence attention the quadratic term changes from $O(L_k^2)$ to $O(\tilde{L}_k^2)$. Compressing 16,000 tokens to 4,000 leaves $1/16$ of the pairwise attention work, not necessarily $1/16$ of end-to-end latency.
+A learned Compaction action such as `<fold_memory>` maps $h_k$ to $\tilde{h}_ k=\mathcal{C}(h_k)$ with $\tilde{L}_ k\ll L_k$. For dense full-sequence attention the quadratic term changes from $O(L_k^2)$ to $O(\tilde{L}_ k^2)$. Compressing 16,000 tokens to 4,000 leaves $1/16$ of the pairwise attention work, not necessarily $1/16$ of end-to-end latency.
 
 In a partially observable task, history matters through what it tells us about hidden state. Write $b_h(s)=P_{\mathcal{E}}(s_k^{\mathrm{env}}=s\mid h)$ for the belief over task-relevant states, including constraints and remaining budget. A useful sufficiency criterion is
 
@@ -104,7 +104,7 @@ At an interior optimum the marginal reduction in log failure equals its average 
 
 These signs are local. Compare endpoints and feasible integer allocations too. For 24 calls, suppose pilot runs give the following illustrative rates:
 
-| $D$ | $K$ | $p(D)$ | $h(D)$ | pass@$K$ |
+| $D$ | $K$ | $p(D)$ | $h(D)$ | $\mathrm{pass@}K$ |
 |---:|---:|---:|---:|---:|
 | 3 | 8 | 0.02 | 0.0067 | 14.9% |
 | 6 | 4 | 0.30 | 0.0594 | 76.0% |
@@ -123,7 +123,7 @@ P_{\mathrm{submit}}=\eta(K)P_{\mathrm{pass}}(K,D).
 
 Submission needs both events: a correct candidate exists and the selector picks one. Selection accuracy is already conditional on the first event; the product needs no independence assumption between the two.
 
-Suppose $\eta(4)=0.75$ and $\eta(2)=0.95$. Four attempts now deliver only $0.75(0.7599)\approx57.0$%, while two deliver $0.95(0.6975)\approx66.3$%. The best choice flips without changing a single rollout. Improving selection can be worth more than sampling again.
+Suppose $\eta(4)=0.75$ and $\eta(2)=0.95$. Four attempts now deliver only $0.75(0.7599)\approx57.0\%$, while two deliver $0.95(0.6975)\approx66.3\%$. The best choice flips without changing a single rollout. Improving selection can be worth more than sampling again.
 
 ## 4. Engineering Insights & Common Pitfalls
 
@@ -171,7 +171,7 @@ Set $\eta(4)\cdot0.7599=0.95\cdot0.6975$. Then $\eta(4)=0.662625/0.7599\approx0.
 
 Part III began with who generated a token and ends with who selected the answer. Chapter 27 moves the budget out one level: if an agent can change the training process, how do we show that the next generation learns faster?
 
-Compare [anchor sufficiency](ch23_agentic_tree_gigpo.md) with memory sufficiency: one compresses history to compare past actions, the other to choose future ones. [Branch values](ch24_agentic_vapo_vineppo.md) average continuations to estimate a probability; pass@$K$ asks whether any continuation succeeds.
+Compare [anchor sufficiency](ch23_agentic_tree_gigpo.md) with memory sufficiency: one compresses history to compare past actions, the other to choose future ones. [Branch values](ch24_agentic_vapo_vineppo.md) average continuations to estimate a probability; $\mathrm{pass@}K$ asks whether any continuation succeeds.
 
 [ALGORITHMS.md](../../../ALGORITHMS.md)
 

@@ -50,9 +50,9 @@ q_G(x)=1-p_x^G-(1-p_x)^G,\qquad
 p_{\mathrm{eff}}(x)=\frac{p_{\mathcal{D}}(x)q_G(x)}{\mathbb{E}_{x'\sim p_{\mathcal{D}}}[q_G(x')]}.
 ```
 
-每次换新题，平均要采 $1/\mathbb{E}[q_G]$ 组才能留一组。两类题原本等概率，$G=2$，通过率分别为 0.5 和 0.9，接受率为 0.5 和 0.18。保留组中前者占 $0.5/0.68\approx74$%。这个分布会随策略变化。
+每次换新题，平均要采 $1/\mathbb{E}[q_G]$ 组才能留一组。两类题原本等概率， $G=2$，通过率分别为 0.5 和 0.9，接受率为 0.5 和 0.18。保留组中前者占 $0.5/0.68\approx74\%$。这个分布会随策略变化。
 
-**3. Token 级归约。** 对保留组中的回答集合 $I$，设 $L_i$ 为有效长度，$A_i$ 为逐题标准化后的优势。不加参考 KL，最大化
+**3. Token 级归约。** 对保留组中的回答集合 $I$，设 $L_i$ 为有效长度， $A_i$ 为逐题标准化后的优势。不加参考 KL，最大化
 
 ```math
 J_{\mathrm{DAPO}}=\mathbb{E}\left[
@@ -93,7 +93,7 @@ J_{\mathrm{Dr.GRPO}}=\mathbb{E}\left[
 \frac{1}{GT}\sum_i\sum_{t=1}^{L_i} F_{\epsilon,\epsilon}(r_{i,t},D_i)\right].
 ```
 
-在活动分支起点，$\nabla_\theta r=\nabla_\theta\log\pi_\theta$。把三种目标都写成 score 的加权和，令 $A_i=D_i/(\hat{\sigma}+\delta)$，单组系数依次为
+在活动分支起点， $\nabla_\theta r=\nabla_\theta\log\pi_\theta$。把三种目标都写成 score 的加权和，令 $A_i=D_i/(\hat{\sigma}+\delta)$，单组系数依次为
 
 ```math
 w_{i,t}^{\mathrm{GRPO}}=\frac{A_i}{G L_i},\qquad
@@ -101,7 +101,7 @@ w_{i,t}^{\mathrm{DAPO}}=\frac{A_i}{\sum_j L_j},\qquad
 w_{i,t}^{\mathrm{Dr.GRPO}}=\frac{D_i}{GT}.
 ```
 
-关闭长度惩罚，把所有回答长度翻倍但仍在上限内，DAPO 的每步系数减半，Dr. GRPO 不变。再看二元奖励，$\sum_i D_i^2/G=\hat{p}(1-\hat{p})$，中等难度组的中心化信号均方最大。标准化会把非退化组的均方拉到接近一。这与是否做长度归约是两个独立选择。
+关闭长度惩罚，把所有回答长度翻倍但仍在上限内，DAPO 的每步系数减半，Dr. GRPO 不变。再看二元奖励， $\sum_i D_i^2/G=\hat{p}(1-\hat{p})$，中等难度组的中心化信号均方最大。标准化会把非退化组的均方拉到接近一。这与是否做长度归约是两个独立选择。
 
 固定新旧策略、组别和裁剪分支，关闭长度惩罚。只看已有词元的系数，忽略标准化中的微小稳定项：
 

@@ -86,7 +86,7 @@ optimizer.step()
 
 ### Reliability, coverage and selection
 
-Pass@1 is single-draw success. Use the complement for $k$ independent attempts. Given $c$ passes in $n$ independent draws, averaging over every size-$k$ subset yields an unbiased estimate without enumerating subsets:
+Pass@1 is single-draw success. Use the complement for $k$ independent attempts. Given $c$ passes in $n$ independent draws, averaging over every subset of size $k$ yields an unbiased estimate without enumerating subsets:
 
 ```math
 \mathrm{Pass@}k=1-(1-p)^k,\qquad

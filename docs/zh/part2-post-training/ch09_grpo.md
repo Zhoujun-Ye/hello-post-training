@@ -55,7 +55,7 @@ RLOO               1.000   -0.333   -0.333   -0.333
 
 ### 从回答优势到 token 梯度
 
-在各自前缀上记 $r_{i,t}=\pi_\theta/b$，$u_{i,t}=\pi_{\mathrm{ref}}/\pi_\theta$。用第 07 章的单侧裁剪，最大化
+在各自前缀上记 $r_{i,t}=\pi_\theta/b$， $u_{i,t}=\pi_{\mathrm{ref}}/\pi_\theta$。用第 07 章的单侧裁剪，最大化
 
 ```math
 F(r,A)=\min(rA,\mathrm{clip}(r,1-\epsilon,1+\epsilon)A),\quad
@@ -67,7 +67,7 @@ J=\mathbb{E}\left[\frac{1}{G}\sum_i\frac{1}{L_i}\sum_{t=1}^{L_i}
 \left(F(r_{i,t},\hat{A}_{i})-\beta k_3(u_{i,t})\right)\right].
 ```
 
-在采样起点，不计 KL，利用 $\nabla_\theta r=r\nabla_\theta\log\pi_\theta$，每个 token 的 score 系数为 $\hat{A}_i/(G L_i)$。同优势下，20 个 token 的正确答案比 100 个 token 的正确答案每步强化强五倍。反过来，长错答每步受罚更轻。这是 Length Bias，不是模型已经学会判断哪一步错了。
+在采样起点，不计 KL，利用 $\nabla_\theta r=r\nabla_\theta\log\pi_\theta$，每个 token 的 score 系数为 $\hat{A}_ i/(G L_i)$。同优势下，20 个 token 的正确答案比 100 个 token 的正确答案每步强化强五倍。反过来，长错答每步受罚更轻。这是 Length Bias，不是模型已经学会判断哪一步错了。
 
 ```text
 responses, mask, log_old = cached_sample_groups(actor, prompts, attention_mask, G)
@@ -93,10 +93,10 @@ b_{-i}=\frac{G\bar{R}-R_i}{G-1},\qquad
 R_i-b_{-i}=\frac{G}{G-1}(R_i-\bar{R}).
 ```
 
-同题独立、on-policy 且用序列 log-prob **之和**时，$g_i=\nabla_\theta\log\pi_\theta(y_i\mid x)$ 与基线独立，$\mathbb{E}[b_{-i}g_i\mid x]=\mathbb{E}[b_{-i}\mid x]\nabla_\theta 1=0$。所以 RLOO 无偏，含自己的均值仅让期望梯度乘上 $(G-1)/G$。若再除以随机长度或组内标准差，就不能照搬这个证明。
+同题独立、on-policy 且用序列 log-prob **之和**时， $g_i=\nabla_\theta\log\pi_\theta(y_i\mid x)$ 与基线独立， $\mathbb{E}[b_{-i}g_i\mid x]=\mathbb{E}[b_{-i}\mid x]\nabla_\theta 1=0$。所以 RLOO 无偏，含自己的均值仅让期望梯度乘上 $(G-1)/G$。若再除以随机长度或组内标准差，就不能照搬这个证明。
 
 - REINFORCE++-Baseline 先逐题中心化，再对全批回答统一标准化，保留跨题尺度关系。练习 15 的损失另加 $\beta(\log\pi_\theta-\log\pi_{\mathrm{ref}})^2/2$。
-- 普通 REINFORCE++ 在 token 奖励中扣 k1，末位加分，逆序累加无折扣回报，再跨所有有效 token 白化。不按组中心化，$G=1$ 也可用。
+- 普通 REINFORCE++ 在 token 奖励中扣 k1，末位加分，逆序累加无折扣回报，再跨所有有效 token 白化。不按组中心化， $G=1$ 也可用。
 
 | 更新 | 优势的尺度 | 回答内归约 | 参考信号 |
 |---|---|---|---|
@@ -114,7 +114,7 @@ q_G(p)=1-p^G-(1-p)^G,\qquad
 \mathbb{E}[N_{\mathrm{mixed}}]=\lfloor B/G\rfloor\mathbb{E}_x[q_G(p_x)].
 ```
 
-例如 $B=32,p=0.5$，$G=2$ 得 8 组，$G=4$ 只得 7 组。每题更容易获得对比，不等于总对比更多。再看 $f_k(p)=1-(1-p)^k$，它单调且在 $k\gt 1$ 时为凹函数：
+例如 $B=32,p=0.5$， $G=2$ 得 8 组， $G=4$ 只得 7 组。每题更容易获得对比，不等于总对比更多。再看 $f_k(p)=1-(1-p)^k$，它单调且在 $k\gt 1$ 时为凹函数：
 
 ```math
 \mathbb{E}_x[f_k(p_x)]\le f_k(\mathbb{E}_x[p_x]),\qquad

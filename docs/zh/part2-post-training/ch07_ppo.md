@@ -70,7 +70,7 @@ F(r,A)=\min(rA,\mathrm{clip}(r,1-\epsilon,1+\epsilon)A).
 
 正优势取 $A\min(r,1+\epsilon)$，负优势因不等号翻转取 $A\max(r,1-\epsilon)$。平台梯度为零，活动段为 $rA\nabla_\theta\log p$，折点广义梯度是两者的凸包。这只是未裁剪样本收益的下界，不是真实回报的下界。
 
-教材的奖励级 KL 版本最大化以下有效 token 均值，$V^{\star}$ 在这里表示冻结回归目标：
+教材的奖励级 KL 版本最大化以下有效 token 均值， $V^{\star}$ 在这里表示冻结回归目标：
 
 ```math
 \mathbb{E}_{t}[F(r_t,\hat{A}_{t})-c_1(V_\phi(s_t)-V_t^{\star})^2+c_2\mathcal{H}(p_t)],
@@ -79,17 +79,17 @@ F(r,A)=\min(rA,\mathrm{clip}(r,1-\epsilon,1+\epsilon)A).
 
 练习另做价值裁剪：令 $v_c=v_0+\mathrm{clip}(v-v_0,-\epsilon,\epsilon)$，最小化 $\frac{1}{2}\max((v-V^{\star})^2,(v_c-V^{\star})^2)$。收益取小、误差取大，都是保守地看待改进。
 
-全词表熵 $\mathcal{H}(p)=-\sum_v p(v)\log p(v)$ 鼓励探索。记 $g=\nabla_\theta\log p$，由 $\mathbb{E}_{p}[g]=\nabla_\theta 1=0$，乘积求导得 $\nabla_\theta\mathcal{H}=-\mathrm{Cov}_p(\log p,g)$。熵不懂任务，系数过大也会稀释成功轨迹。
+全词表熵 $\mathcal{H}(p)=-\sum_v p(v)\log p(v)$ 鼓励探索。记 $g=\nabla_\theta\log p$，由 $\mathbb{E}_ {p}[g]=\nabla_\theta 1=0$，乘积求导得 $\nabla_\theta\mathcal{H}=-\mathrm{Cov}_ p(\log p,g)$。熵不懂任务，系数过大也会稀释成功轨迹。
 
 ### k1/k2/k3 Estimator：值对了，梯度呢？
 
-固定参考 $q=\pi_{\mathrm{ref}}$ 不随批次刷新。固定前缀、共同正支持集下，令 $u=q/p$，$\ell=-\log u$：
+固定参考 $q=\pi_{\mathrm{ref}}$ 不随批次刷新。固定前缀、共同正支持集下，令 $u=q/p$， $\ell=-\log u$：
 
 ```math
 k_1=\ell,\qquad k_2=\frac{1}{2}\ell^2,\qquad k_3=u-1-\log u.
 ```
 
-$k_1$ 单次可负，$k_2$ 是局部二阶近似。由 $\log u\le u-1$ 和 $\mathbb{E}_{p}[u]=1$，$k_3$ 逐点非负，且与 $k_1$ 同为 $D_{\mathrm{KL}}(p \parallel q)$ 的无偏值估计。但把样本固定后，$\nabla_\theta u=-ug$，于是
+$k_1$ 单次可负， $k_2$ 是局部二阶近似。由 $\log u\le u-1$ 和 $\mathbb{E}_ {p}[u]=1$， $k_3$ 逐点非负，且与 $k_1$ 同为 $D_{\mathrm{KL}}(p \parallel q)$ 的无偏值估计。但把样本固定后， $\nabla_\theta u=-ug$，于是
 
 ```math
 \mathbb{E}_{p}[\nabla_\theta k_3]=\mathbb{E}_{p}[(1-u)g]=-\mathbb{E}_{q}[g]
@@ -201,7 +201,7 @@ bash run-test 12
 <details>
 <summary>查看答案</summary>
 
-只冻结外层权重时，$q/p$ 仍对策略求导，期望梯度对应 $D_{\mathrm{KL}}(q\parallel p)$。再冻结分母就切断最后一条梯度路径，数值却不变。
+只冻结外层权重时， $q/p$ 仍对策略求导，期望梯度对应 $D_{\mathrm{KL}}(q\parallel p)$。再冻结分母就切断最后一条梯度路径，数值却不变。
 
 </details>
 

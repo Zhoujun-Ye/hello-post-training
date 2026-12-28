@@ -52,7 +52,7 @@ J=-D_{\mathrm{KL}}(p \parallel q)=\mathbb{E}_{y\sim p}\sum_t r_t,\qquad
 r_t=\log q(y_t\mid h_t)-\log p(y_t\mid h_t).
 ```
 
-Here $C_q=\mathbb{E}_{y\sim q}\log q(y\mid x)$. Read the subscript on each expectation to identify the generator. The logarithm turns the product of conditional probabilities into a sum over positions. Assume common support and that differentiation can pass through the sums.
+Here $C_q=\mathbb{E}_ {y\sim q}\log q(y\mid x)$. Read the subscript on each expectation to identify the generator. The logarithm turns the product of conditional probabilities into a sum over positions. Assume common support and that differentiation can pass through the sums.
 
 The first constant is independent of the student, so minimizing the first expression gives SFT on teacher samples. Forward KL favors coverage: missing a positive-mass teacher answer can cost arbitrarily much. Maximizing negative reverse KL instead penalizes student mass on answers the teacher nearly rules out. A limited student can focus on a subset of modes. Average over the prompt pool last.
 

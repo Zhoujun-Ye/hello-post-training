@@ -45,7 +45,7 @@ The middle action leads to both a win and a loss. Its **local edge** score is ze
 
 ### Tree-GRPO: two comparisons per leaf (36c)
 
-Let $\mathcal{T}_j$ contain the completed trajectories of tree $j$ and $\mathcal{P}$ all completed trajectories for the same prompt. Count each sampled leaf once, even when rewards repeat. For a trajectory $H$ define the population mean and standard deviation of rewards in group $S$ as $\mu_S,\sigma_S$. Equations 6–7 give
+Let $\mathcal{T}_ j$ contain the completed trajectories of tree $j$ and $\mathcal{P}$ all completed trajectories for the same prompt. Count each sampled leaf once, even when rewards repeat. For a trajectory $H$ define the population mean and standard deviation of rewards in group $S$ as $\mu_S,\sigma_S$. Equations 6–7 give
 
 ```math
 Z_S(H)=\frac{R(H)-\mu_S}{\sigma_S+\delta},
@@ -102,7 +102,7 @@ Comparing siblings cancels the common starting value, removing the second source
 
 ### GiGPO: reuse visits, not snapshots (36b)
 
-For one task, compute Episode Credit $\hat{A}_{i}^{\mathrm{ep}}$ across rollouts. Then work backwards through rewards and group **visits**, even at different turn indices, by an Anchor State $s=\phi(h_{i,k})$:
+For one task, compute Episode Credit $\hat{A}_ {i}^{\mathrm{ep}}$ across rollouts. Then work backwards through rewards and group **visits**, even at different turn indices, by an Anchor State $s=\phi(h_{i,k})$:
 
 ```math
 G_{i,k}=\sum_{m=k}^{T_i}\gamma^{m-k}r_{i,m},

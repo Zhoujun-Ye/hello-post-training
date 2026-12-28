@@ -65,7 +65,7 @@ With 400 attempts you can draw 100 groups and expect 60.94 accepted groups. Swit
 
 ### From Variance to Mixed Groups
 
-Fix the policy, decoding settings, length limit and verifier. Let $p=p(x)=\mathbb{P}_{y\sim\pi_{\mathrm{old}}}(R(x,y)=1)$. Binary rewards satisfy $R^2=R$, so
+Fix the policy, decoding settings, length limit and verifier. Let $p=p(x)=\mathbb{P}_ {y\sim\pi_{\mathrm{old}}}(R(x,y)=1)$. Binary rewards satisfy $R^2=R$, so
 
 ```math
 \mathrm{Var}(R\mid x)=p-p^2=\frac{1}{4}-(p-\frac{1}{2})^2.

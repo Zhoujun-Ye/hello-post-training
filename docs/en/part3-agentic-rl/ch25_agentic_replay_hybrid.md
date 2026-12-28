@@ -61,7 +61,7 @@ w(\tau)=\frac{P_\theta(\tau\mid x)}{P_{\pi_\beta}(\tau\mid x)}
 =\prod_{t:m_t=1}\frac{\pi_\theta(z_t\mid z_{\lt t})}{\pi_\beta(z_t\mid z_{\lt t})}.
 ```
 
-Tool outputs remain in $z_{\lt t}$ even though their probabilities are absent from the product. For a trajectory statistic $f$, multiplying by $w$ converts $\mathbb{E}_{P_{\pi_\beta}}[wf]$ to $\mathbb{E}_{P_\theta}[f]$. But even a ratio of 1.01 repeated 1,000 times gives about 20,959. Adding log ratios helps numerical stability, not statistical variance.
+Tool outputs remain in $z_{\lt t}$ even though their probabilities are absent from the product. For a trajectory statistic $f$, multiplying by $w$ converts $\mathbb{E}_ {P_{\pi_\beta}}[wf]$ to $\mathbb{E}_ {P_\theta}[f]$. But even a ratio of 1.01 repeated 1,000 times gives about 20,959. Adding log ratios helps numerical stability, not statistical variance.
 
 ### Selection bias: which trajectories survived?
 
@@ -92,7 +92,7 @@ With $G=8,p=0.05$, the expected baseline jumps to 0.16875. The shift is largest 
 
 ### Off-Policy Hybrid: combine losses, not groups
 
-Minimize $\mathcal{L}_{\mathrm{RL}}=-J_{\mathrm{RL}}$ on fresh data. For each verified replay with $N^+=\sum_t m_t\gt 0$, average negative log-likelihood (NLL) over its actions first, then average over trajectories in the fixed buffer $\mathcal{B}_+$:
+Minimize $\mathcal{L}_ {\mathrm{RL}}=-J_{\mathrm{RL}}$ on fresh data. For each verified replay with $N^+=\sum_t m_t\gt 0$, average negative log-likelihood (NLL) over its actions first, then average over trajectories in the fixed buffer $\mathcal{B}_ {+}$:
 
 ```math
 \mathcal{L}_{\mathrm{hybrid}}=\mathcal{L}_{\mathrm{RL}}

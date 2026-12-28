@@ -54,7 +54,7 @@ flowchart TD
 ### 从采样到掩码 DAPO
 
 1. 冻结 $\pi_{\theta_{\mathrm{old}}}$。每次尝试都重置沙箱，每题采样 $G$ 条。采样 token 标 1，外部注入标 0。提交、轮次用完或上下文耗尽时停止，再核验终态。
-2. 统计前剔除基础设施故障。Dynamic Sampling 跳过结果无差异的组。对保留组取 $\hat{A}_i=R_i-\bar{R}$，其中 $\bar{R}$ 为有效组均值。有些 GRPO 变体还会除以组内标准差。
+2. 统计前剔除基础设施故障。Dynamic Sampling 跳过结果无差异的组。对保留组取 $\hat{A}_ i=R_i-\bar{R}$，其中 $\bar{R}$ 为有效组均值。有些 GRPO 变体还会除以组内标准差。
 3. 多个更新 epoch 内固定旧得分和优势。用含工具输出的完整前缀重算新得分。对保留的轨迹定义
 
 ```math
@@ -71,13 +71,13 @@ f(r,A)=\min\left(rA,\mathrm{clip}(r,1-\epsilon_{\mathrm{low}},1+\epsilon_{\mathr
 \hat{J}_{\mathrm{DAPO}}=\frac{\sum_{i,t}m_{i,t}f(r_{i,t},\hat{A}_i)}{\sum_i N_i}.
 ```
 
-按顺序读：$N_i$ 数动作，$r_{i,t}$ 比较同一前缀下新旧概率，$f$ 在原收益和裁剪收益中取较小值。比如 $r=1.4$，上限为 1.2，优势为 0.5，就取 0.6 而非 0.7。
+按顺序读： $N_i$ 数动作， $r_{i,t}$ 比较同一前缀下新旧概率， $f$ 在原收益和裁剪收益中取较小值。比如 $r=1.4$，上限为 1.2，优势为 0.5，就取 0.6 而非 0.7。
 
 最大化这个批次代理目标，或最小化它的负值。正优势时，上界限制继续增大概率带来的收益；负优势时，下界限制继续压低概率带来的收益。Clip-Higher 取 $\epsilon_{\mathrm{high}}\gt \epsilon_{\mathrm{low}}$，给有潜力的低概率动作更多上升空间。
 
 ### 长度与信用稀释
 
-在 $\theta=\theta_{\mathrm{old}}$ 处，$r=1$ 位于裁剪区间内部，且 $\nabla_\theta r=r\nabla_\theta\log\pi_\theta$。记第 $k$ 轮动作位置集合为 $a_{i,k}$，数量为 $n_{i,k}$，此处的得分向量之和为 $g_{i,k}$：
+在 $\theta=\theta_{\mathrm{old}}$ 处， $r=1$ 位于裁剪区间内部，且 $\nabla_\theta r=r\nabla_\theta\log\pi_\theta$。记第 $k$ 轮动作位置集合为 $a_{i,k}$，数量为 $n_{i,k}$，此处的得分向量之和为 $g_{i,k}$：
 
 ```math
 g_{i,k}=\sum_{t\in a_{i,k}}\nabla_\theta\log\pi_\theta(z_{i,t}\mid z_{i,\lt t}),
@@ -160,7 +160,7 @@ Q^\pi(h,a)=\sum_o P_{\mathcal{E}}(o\mid h,a)V^\pi(h,a,o).
 
 **34b `mt_dapo_loss`。** 使用 `[B,G,T]` 输入和 `[B,G]` 结果与故障标志。每题先排除故障（可能含 NaN），保留普通预算失败，再中心化并跳过常数组。忽略观测（轮号 -1），按每条正常轨迹自己的末轮，用 `gamma ** (last_turn - turn)` 折扣中心化信用。逐 token 计算 `exp(new - old)`，用 `eps_low`、`eps_high` 非对称裁剪，返回活跃动作 token 的平均负收益。两种损失全空时都返回可导零，只有 `new` 接收梯度。
 
-**35a `token_coefficients`。** 输入 `[B,T]` 掩码和轮号、`[B]` 整局信用。在比率为 1 时，依次返回脱离计算图的 DAPO、GSPO **上升**系数 `[B,T]`，不是损失导数。动作位比较 $\hat{A}_{i}/\sum_j N_j$ 和 $\hat{A}_{i}/(n_{i,k}\sum_j T_j)$。逐行数非空轮，允许跳号，跨行同号不合并；观测和全空批次置零。
+**35a `token_coefficients`。** 输入 `[B,T]` 掩码和轮号、`[B]` 整局信用。在比率为 1 时，依次返回脱离计算图的 DAPO、GSPO **上升**系数 `[B,T]`，不是损失导数。动作位比较 $\hat{A}_ {i}/\sum_j N_j$ 和 $\hat{A}_ {i}/(n_{i,k}\sum_j T_j)$。逐行数非空轮，允许跳号，跨行同号不合并；观测和全空批次置零。
 
 **35b `task_shares`。** 对 `[B,T]` 系数先取绝对值，再按 `task_ids [B]` 累加并归一化为 `[num_tasks]`。缺席任务和零总量置零。这是乘网络雅可比矩阵前的标量份额，不是参数梯度范数。
 

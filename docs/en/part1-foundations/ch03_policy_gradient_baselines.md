@@ -131,7 +131,7 @@ b^{\star}(s)-V^\pi(s)=\frac{\mathrm{Cov}(w,G\mid s)}{\mathbb{E}[w\mid s]}.
 
 ### Sharing information across responses
 
-For $B\ge2$ independent draws from one prompt, hold the other responses fixed. Their leave-one-out (LOO) mean $\bar{R}_{-i}$ is independent of draw $i$ given the prompt, so the score argument applies. The inclusive mean instead gives
+For $B\ge2$ independent draws from one prompt, hold the other responses fixed. Their leave-one-out (LOO) mean $\bar{R}_ {-i}$ is independent of draw $i$ given the prompt, so the score argument applies. The inclusive mean instead gives
 
 ```math
 R_i-\bar{R}=R_i-\frac{R_i+(B-1)\bar{R}_{-i}}{B}

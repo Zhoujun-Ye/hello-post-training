@@ -59,7 +59,7 @@ r_{i,t}=\frac{\pi_\theta(y_{i,t}\mid h_{i,t})}{b(y_{i,t}\mid h_{i,t})},\qquad
 =\prod_{t=1}^{L_i}r_{i,t}.
 ```
 
-If every step has ratio 1.01, the product exceeds twenty thousand after 1,000 steps. Log space avoids intermediate product overflow but does not change that weight. GSPO takes the $L_i$-th root:
+If every step has ratio 1.01, the product exceeds twenty thousand after 1,000 steps. Log space avoids intermediate product overflow but does not change that weight. GSPO raises the product to the power $1/L_i$:
 
 ```math
 u_i=\frac{1}{L_i}\sum_{t=1}^{L_i}
@@ -67,7 +67,7 @@ u_i=\frac{1}{L_i}\sum_{t=1}^{L_i}
 \qquad s_i=e^{u_i}=\left(\prod_t r_{i,t}\right)^{1/L_i}.
 ```
 
-Now the answer is 1.01. This geometric mean is a surrogate, no longer an exact change of sequence measure. Keep the group-standardized advantage $\hat{A}_i=(R_i-\bar{R})/(\hat{\sigma}+\delta)$ and compare once per answer:
+Now the answer is 1.01. This geometric mean is a surrogate, no longer an exact change of sequence measure. Keep the group-standardized advantage $\hat{A}_ i=(R_i-\bar{R})/(\hat{\sigma}+\delta)$ and compare once per answer:
 
 ```math
 J_{\mathrm{GSPO}}=\mathbb{E}\left[\frac{1}{G}\sum_i
@@ -110,9 +110,9 @@ At one checkpoint, quantization, parallelism, batching and numerical kernels can
 \underbrace{\frac{b}{a}}_{\mathrm{engine}}.
 ```
 
-The total ratio on the left can differ from one before training starts. At fixed prefix, if $a$ covers the support of $b$, then $\rho(v)=b(v)/a(v)$ yields $\mathbb{E}_a[\rho f]=\sum_v b(v)f(v)=\mathbb{E}_b[f]$. This corrects conditional actions, not missing prefixes.
+The total ratio on the left can differ from one before training starts. At fixed prefix, if $a$ covers the support of $b$, then $\rho(v)=b(v)/a(v)$ yields $\mathbb{E}_ a[\rho f]=\sum_v b(v)f(v)=\mathbb{E}_ b[f]$. This corrects conditional actions, not missing prefixes.
 
-A tail token with $a(v)=0.001,b(v)=0.02$ gets weight 20. Cap it at $C=5$. For the indicator of that token, expected contribution falls from 0.02 to 0.005. The missing 0.015 is the magnitude of the truncation bias. In general, with $(z)_+=\max(z,0)$, use $\min(\rho,C)=\rho-(\rho-C)_+$:
+A tail token with $a(v)=0.001,b(v)=0.02$ gets weight 20. Cap it at $C=5$. For the indicator of that token, expected contribution falls from 0.02 to 0.005. The missing 0.015 is the magnitude of the truncation bias. In general, with $(z)_ {+}=\max(z,0)$, use $\min(\rho,C)=\rho-(\rho-C)_ {+}$:
 
 ```math
 \mathbb{E}_{a}[\min(\rho,C)f]=\mathbb{E}_{b}[f]-\mathbb{E}_{a}[(\rho-C)_+f].

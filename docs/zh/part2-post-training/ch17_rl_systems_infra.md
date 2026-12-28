@@ -125,7 +125,7 @@ resume_with_new_version()
 
 ### 一个比率，两种偏差
 
-同一前缀和动作，记 $n=\pi^{\mathrm{train}}_{\theta_k}$，$o=\pi^{\mathrm{train}}_{\theta_{k-\tau}}$，$b=\pi^{\mathrm{infer}}_{\theta_{k-\tau}}$ 为对应的已选动作概率。乘除同一个正数 o：
+同一前缀和动作，记 $n=\pi^{\mathrm{train}}_ {\theta_k}$， $o=\pi^{\mathrm{train}}_ {\theta_{k-\tau}}$， $b=\pi^{\mathrm{infer}}_ {\theta_{k-\tau}}$ 为对应的已选动作概率。乘除同一个正数 o：
 
 ```math
 \rho=\frac{n}{b}=\underbrace{\frac{n}{o}}_{\text{policy lag}}\underbrace{\frac{o}{b}}_{\text{engine mismatch}},
@@ -137,7 +137,7 @@ resume_with_new_version()
 
 ### 分两步裁剪
 
-Truncated Importance Sampling（TIS）只对引擎修正设上限 c。令 $r=n/o$，$\bar{r}=\min(1+\epsilon,\max(1-\epsilon,r))$，动作掩码为 m：
+Truncated Importance Sampling（TIS）只对引擎修正设上限 c。令 $r=n/o$， $\bar{r}=\min(1+\epsilon,\max(1-\epsilon,r))$，动作掩码为 m：
 
 ```math
 w=\mathrm{sg}(\min(c,o/b)),\qquad

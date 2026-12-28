@@ -30,7 +30,7 @@ flowchart TD
     M --> B["Short simulated branches"] -->|"Try candidates for real"| S
 ```
 
-Imagine proposing a parser repair. Four clean attempts get `[1,0,1,0]`. The solver gets four separate grades; the proposer gets one maximum score ($4\cdot0.5\cdot0.5=1$) for finding a boundary of competence. Once the solver handles the edge case every time, the very same task stops paying the proposer.
+Imagine proposing a parser repair. Four clean attempts get `[1,0,1,0]`. The solver gets four separate grades; the proposer gets the maximum score of $4\cdot0.5\cdot0.5=1$ for finding a boundary of competence. Once the solver handles the edge case every time, the very same task stops paying the proposer.
 
 The lower loop starts from a real failing build, simulates several edits and sends candidates back to the sandbox. **A predicted `PASS` never enters the four real grades above.**
 
@@ -38,7 +38,7 @@ The lower loop starts from a real failing build, simulates several edits and sen
 
 ### A curriculum, not a zero-sum game
 
-The asymmetric roles may share parameters but use different prompts and rewards. Let $p(x)=\mathbb{E}_{\pi_{\mathrm{solv}},\mathcal{E}}[R\mid x]$ for binary $R$. Holding the other role fixed, each maximizes its own objective:
+The asymmetric roles may share parameters but use different prompts and rewards. Let $p(x)=\mathbb{E}_ {\pi_{\mathrm{solv}},\mathcal{E}}[R\mid x]$ for binary $R$. Holding the other role fixed, each maximizes its own objective:
 
 ```math
 J_{\mathrm{solv}}=\mathbb{E}_{x\sim\pi_{\mathrm{prop}}}[p(x)],
@@ -70,7 +70,7 @@ At $p=1/2,G=4$ expect 0.75, not 1. With one attempt all tasks tie at zero. After
 
 ### How far can we simulate?
 
-Fit $\hat{P}_{\psi}(o\mid h,a)$ on real transitions. A Dyna-style loop mixes simulated experience with actual execution and refreshes the model as the policy changes. To see why, compare the **same** policy in reality and simulation, with trajectory laws $P,Q$ and the same terminal reward in $[0,R_{\max}]$.
+Fit $\hat{P}_ {\psi}(o\mid h,a)$ on real transitions. A Dyna-style loop mixes simulated experience with actual execution and refreshes the model as the policy changes. To see why, compare the **same** policy in reality and simulation, with trajectory laws $P,Q$ and the same terminal reward in $[0,R_{\max}]$.
 
 Since the signed mass sums to zero, subtracting half the reward range changes nothing. The centered reward has magnitude at most half the range, giving total variation (TV):
 

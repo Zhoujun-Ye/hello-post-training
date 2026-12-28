@@ -140,7 +140,7 @@ Imagine two tables whose worst disagreement is 10 points. At a discount of 0.9 a
 |\max_a f(a)-\max_a g(a)|\le\max_a|f(a)-g(a)|.
 ```
 
-For either operator $\mathcal{T}$, $\Vert\mathcal{T}U-\mathcal{T}V\Vert_\infty\le\gamma d$. For $\gamma\lt 1$, the finite table space is complete, so Banach's fixed-point theorem gives a unique solution $W$ for each operator ($V^\pi$ or $V^{\star}$). Compare each synchronous iterate to $\mathcal{T}W=W$ and repeat:
+For either operator $\mathcal{T}$, $\Vert\mathcal{T}U-\mathcal{T}V\Vert_\infty\le\gamma d$. For $\gamma\lt 1$, the finite table space is complete, so Banach's fixed-point theorem gives a unique solution $W$ for each operator: $V^\pi$ or $V^{\star}$. Compare each synchronous iterate to $\mathcal{T}W=W$ and repeat:
 
 ```math
 \Vert V_k-W\Vert_\infty\le\gamma\Vert V_{k-1}-W\Vert_\infty

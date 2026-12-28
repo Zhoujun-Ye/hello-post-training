@@ -43,7 +43,7 @@ Draw tasks from $P(x,d)=P(d)P(x\mid d)$. Freeze each specialist $q_d$ and let th
 \mathcal{L}=\sum_{d=1}^M P(d)\mathcal{L}_d.
 ```
 
-First average over prompts within domain $d$ to obtain $\mathcal{L}_d$. Then weight it by the chance of drawing that domain. Each KL compares **whole completion distributions**. We never average the teachers' logits to construct a single target.
+First average over prompts within domain $d$ to obtain $\mathcal{L}_ d$. Then weight it by the chance of drawing that domain. Each KL compares **whole completion distributions**. We never average the teachers' logits to construct a single target.
 
 With fixed mixture and within-domain sampling, differentiate term by term. Reuse $S_t=\nabla_\theta\log p(y_t\mid h_t)$ and set $r_u^{(d)}=\log q_d(y_u\mid h_u)-\log p(y_u\mid h_u)$. The minus sign comes from minimizing positive KL:
 
@@ -83,7 +83,7 @@ Let $g_{it}$ be a per-action loss gradient, $L_i\gt 0$ the valid length and $H_i
 
 Dividing each $H_i$ by its own $L_i$ gives every row one vote. In our sorting example the code row keeps its half no matter how long the debug trace grows.
 
-Token averaging is a ratio of random sums. Define $\bar{L}_d=\mathbb{E}[L_i\mid d]$ and $\bar{g}_d=\mathbb{E}[H_i\mid d]/\bar{L}_d$. For i.i.d. samples with finite means, divide both sums by N and apply the law of large numbers:
+Token averaging is a ratio of random sums. Define $\bar{L}_ d=\mathbb{E}[L_i\mid d]$ and $\bar{g}_ d=\mathbb{E}[H_i\mid d]/\bar{L}_ d$. For i.i.d. samples with finite means, divide both sums by N and apply the law of large numbers:
 
 ```math
 \hat{G}_{\mathrm{tok}}=\frac{\sum_i H_i/N}{\sum_i L_i/N}
@@ -91,9 +91,9 @@ Token averaging is a ratio of random sums. Define $\bar{L}_d=\mathbb{E}[L_i\mid 
 \frac{P(d)\bar{L}_d}{\sum_j P(j)\bar{L}_j}\bar{g}_d.
 ```
 
-Each domain's sampling share is multiplied by its mean length relative to the overall mean. If length tracks difficulty, even within a domain $\mathbb{E}[H_i/L_i\mid d]$ may differ from $\bar{g}_d$. Adjusting domain shares alone cannot remove within-domain length weighting.
+Each domain's sampling share is multiplied by its mean length relative to the overall mean. If length tracks difficulty, even within a domain $\mathbb{E}[H_i/L_i\mid d]$ may differ from $\bar{g}_ d$. Adjusting domain shares alone cannot remove within-domain length weighting.
 
-To see the limit, the numerator tends to $\sum_d P(d)\bar{L}_d\bar{g}_d$ and the denominator to the positive number $\sum_d P(d)\bar{L}_d$. Dividing gives a large-sample result, not permission to replace the expectation of a small-batch ratio by a ratio of expectations.
+To see the limit, the numerator tends to $\sum_d P(d)\bar{L}_ d\bar{g}_ d$ and the denominator to the positive number $\sum_d P(d)\bar{L}_ d$. Dividing gives a large-sample result, not permission to replace the expectation of a small-batch ratio by a ratio of expectations.
 
 | Reduction | Coefficient per action in response i | Effect of a longer debug trace |
 |---|---|---|
@@ -115,7 +115,7 @@ A negative dot product makes the leading term positive. Giving both teachers equ
 > Routing is not averaging. Suppose specialists give log-probs −1 and −7 and the old student gives −3. Selecting the first yields +2; averaging log-probs yields −1, reversing the update.
 
 > [!TIP]
-> Track valid lengths, gaps and gradient norms by domain. Larger initial gaps can raise variance. If $\nabla\mathcal{L}_a^\top\nabla\mathcal{L}_b\lt 0$, a small descent step on a increases b's loss to first order. Test problems requiring both math and code alongside single-domain benchmarks.
+> Track valid lengths, gaps and gradient norms by domain. Larger initial gaps can raise variance. If $\nabla\mathcal{L}_ a^\top\nabla\mathcal{L}_ b\lt 0$, a small descent step on a increases b's loss to first order. Test problems requiring both math and code alongside single-domain benchmarks.
 
 > [!NOTE]
 > Include specialist training in total FLOPs. In the study cited below, external teachers did not consistently beat direct GRPO at matched total compute; reusing the student's GRPO checkpoints improved efficiency within distillation. Those are different accounting boundaries.

@@ -199,7 +199,7 @@ repeat:
 > **Audit the column offsets.** With sparse rewards and $\gamma=1$, a nonterminal error is simply $V_{t+1}-V_t$. Check that both values refer to adjacent prefixes, not two copies of the post-token prediction.
 
 > [!WARNING]
-> **Check whether labels are averages or winners.** Maximizing noisy estimates favors lucky errors: $\mathbb{E}[\max_b\widehat{Q}_b]\ge\max_b\mathbb{E}[\widehat{Q}_b]$. Unsupported actions in a fixed dataset may never be corrected. Similarly, averaging continuations estimates actor value; keeping the best measures search. An accurate fit to best-of-many labels can overstate unaided performance.
+> **Check whether labels are averages or winners.** Maximizing noisy estimates favors lucky errors: $\mathbb{E}[\max_b\widehat{Q}_ b]\ge\max_b\mathbb{E}[\widehat{Q}_ b]$. Unsupported actions in a fixed dataset may never be corrected. Similarly, averaging continuations estimates actor value; keeping the best measures search. An accurate fit to best-of-many labels can overstate unaided performance.
 
 ## 5. Hands-On Exercises & Self-Check
 

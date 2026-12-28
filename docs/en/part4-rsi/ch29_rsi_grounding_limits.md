@@ -37,7 +37,7 @@ flowchart TD
     F --> H
 ```
 
-Only $90/189\approx47.6$% of accepted samples are correct. Drawing ten times as many from the same distribution multiplies both counts; it does not fix precision. The ten missed solutions matter too: if they use a rare valid strategy, the next model may never see it.
+Only $90/189\approx47.6\%$ of accepted samples are correct. Drawing ten times as many from the same distribution multiplies both counts; it does not fix precision. The ten missed solutions matter too: if they use a rare valid strategy, the next model may never see it.
 
 ## 3. Core Math & Algorithm Breakdown
 
@@ -51,14 +51,14 @@ v_k=\frac{1}{n}\sum_i(Y_i-m_k)^2
 =\frac{1}{n}\sum_i(Y_i-m_{k-1})^2-(m_k-m_{k-1})^2.
 ```
 
-The last identity follows by expanding around the old center: the average deviation is exactly the shift in the mean. Conditional on history $\mathcal{F}_{k-1}$, the first term has expectation $v_{k-1}$; the squared shift has expectation $v_{k-1}/n$ by independence. With $r=(n-1)/n$, iterate conditional expectations:
+The last identity follows by expanding around the old center: the average deviation is exactly the shift in the mean. Conditional on history $\mathcal{F}_ {k-1}$, the first term has expectation $v_{k-1}$; the squared shift has expectation $v_{k-1}/n$ by independence. With $r=(n-1)/n$, iterate conditional expectations:
 
 ```math
 \mathbb{E}[v_k\mid\mathcal{F}_{k-1}]=r v_{k-1},\qquad
 \mathbb{E} v_k=r^k\sigma_0^2.
 ```
 
-Now put $\xi_j=m_j-m_{j-1}$. Its conditional mean is zero, so $\mathbb{E} m_k=\mu_0$. That does **not** pull an individual run back to the origin. For $i\lt j$, the earlier shift is already known, hence $\mathbb{E}[\xi_i\xi_j]=\mathbb{E}[\xi_i\thinspace\mathbb{E}(\xi_j\mid\mathcal{F}_{j-1})]=0$. Variances add:
+Now put $\xi_j=m_j-m_{j-1}$. Its conditional mean is zero, so $\mathbb{E} m_k=\mu_0$. That does **not** pull an individual run back to the origin. For $i\lt j$, the earlier shift is already known, hence $\mathbb{E}[\xi_i\xi_j]=\mathbb{E}[\xi_i\thinspace\mathbb{E}(\xi_j\mid\mathcal{F}_ {j-1})]=0$. Variances add:
 
 ```math
 \mathrm{Var}(m_k-\mu_0)=\sum_{j=1}^k\frac{\mathbb{E} v_{j-1}}{n}
@@ -86,7 +86,7 @@ For each prompt, subtract the probability of ten independent failures from one. 
 
 ### 3. Proxy Reward and the verifier bottleneck
 
-Write the proxy as $\hat{R}=R^{\star}+\delta$. Maximizing $\mathbb{E}_{\pi}\hat{R}-\beta D_{\mathrm{KL}}(\pi \parallel \pi_{\mathrm{ref}})$ gives the exponential tilt below. Here $\beta\gt 0$ is a penalty coefficient, the **reciprocal** of Chapter 28's inverse temperature.
+Write the proxy as $\hat{R}=R^{\star}+\delta$. Maximizing $\mathbb{E}_ {\pi}\hat{R}-\beta D_{\mathrm{KL}}(\pi \parallel \pi_{\mathrm{ref}})$ gives the exponential tilt below. Here $\beta\gt 0$ is a penalty coefficient, the **reciprocal** of Chapter 28's inverse temperature.
 
 ```math
 \pi_\beta(y\mid x)\propto\pi_{\mathrm{ref}}(y\mid x)e^{\hat{R}(x,y)/\beta},\qquad

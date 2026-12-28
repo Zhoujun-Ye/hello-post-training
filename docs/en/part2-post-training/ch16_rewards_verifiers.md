@@ -87,7 +87,7 @@ Z=\sum_y\pi_{\mathrm{ref}}(y)e^{\hat{R}(y)/\beta},\qquad
 \pi^{\star}_{\hat{R}}(y)=\pi_{\mathrm{ref}}(y)e^{\hat{R}(y)/\beta}/Z.
 ```
 
-Write the original denominator as $Z\pi^{\star}_{\hat{R}}(y)$ and pull the constant $\log Z$ out of the sum:
+Write the original denominator as $Z\pi^{\star}_ {\hat{R}}(y)$ and pull the constant $\log Z$ out of the sum:
 
 ```math
 J=\beta\log Z-\beta D_{\mathrm{KL}}(\pi \parallel \pi^{\star}_{\hat{R}}).

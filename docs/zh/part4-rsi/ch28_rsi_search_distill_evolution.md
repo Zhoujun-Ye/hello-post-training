@@ -40,7 +40,7 @@
 
 ### 1. Search-Verify-Distill：构造教师
 
-固定题目 $x$，把旧策略简记为 $\pi$。设 $R$ 为二元奖励，$p=\sum_y\pi(y)R(y)\gt 0$。对一个通过的 $y$，按首次成功的位置求和：
+固定题目 $x$，把旧策略简记为 $\pi$。设 $R$ 为二元奖励， $p=\sum_y\pi(y)R(y)\gt 0$。对一个通过的 $y$，按首次成功的位置求和：
 
 ```math
 \mathbb{P}(\text{first pass is }y)=\pi(y)\sum_{j=0}^{N-1}(1-p)^j
@@ -54,7 +54,7 @@ T_{\mathrm{RS}}(y\mid x)=\frac{\pi(y\mid x)\mathbf{1}[R(x,y)=1]}{p(x)},\qquad
 \mu_{\mathrm{solved}}(x)\propto\mu(x)[1-(1-p(x))^N].
 ```
 
-若没有支持（$p=0$），就没有目标。仅为分析，约定这些题保持原策略。其余题因 $R^2=R$，理想条件奖励为 $p/p=1$。所以理想搜索增益为 $\mathbb{E}_\mu[(1-p)\mathbf{1}[p\gt 0]]$。当 $p$ 极小但为正时，理想空间很大，有限预算下却几乎拿不到样本。
+若没有支持，即 $p=0$，就没有目标。仅为分析，约定这些题保持原策略。其余题因 $R^2=R$，理想条件奖励为 $p/p=1$。所以理想搜索增益为 $\mathbb{E}_ \mu[(1-p)\mathbf{1}[p\gt 0]]$。当 $p$ 极小但为正时，理想空间很大，有限预算下却几乎拿不到样本。
 
 面对连续评分，可以用 Gibbs 重加权进行软选择。这里 $\beta$ 是**逆温度**：
 
@@ -103,7 +103,7 @@ Z(\beta)=\sum_y\pi(y)e^{\beta R(y)}.
 =D_{\mathrm{TV}}(T,q)\le\sqrt{D_{\mathrm{KL}}(T \parallel q)/2}.
 ```
 
-在**同一个** $\mu$ 下取平均，对凹函数平方根用 Jensen 不等式。记 $\varepsilon=\mathbb{E}_{\mu} D_{\mathrm{KL}}(T \parallel q)$、$J(q)=\mathbb{E}_{\mu,q}R$。加减教师分数：
+在**同一个** $\mu$ 下取平均，对凹函数平方根用 Jensen 不等式。记 $\varepsilon=\mathbb{E}_ {\mu} D_{\mathrm{KL}}(T \parallel q)$、 $J(q)=\mathbb{E}_ {\mu,q}R$。加减教师分数：
 
 ```math
 J(q)-J(\pi)=\underbrace{J(T)-J(\pi)}_{\Delta_{\mathrm{search}}}
@@ -114,9 +114,9 @@ J(q)-J(\pi)=\underbrace{J(T)-J(\pi)}_{\Delta_{\mathrm{search}}}
 
 ### 3. 下一轮继承的是课程、档案库，还是研究能力？
 
-自博弈中，对 $0\lt \hat{p}_k(x)\lt 1$ 附近的新题验题、去重，再搜索和拟合，最后与固定题库组对比。小样本试跑零成功并不证明没有支持。验证集别丢掉旧题型。
+自博弈中，对 $0\lt \hat{p}_ k(x)\lt 1$ 附近的新题验题、去重，再搜索和拟合，最后与固定题库组对比。小样本试跑零成功并不证明没有支持。验证集别丢掉旧题型。
 
-在 AlphaEvolve 式档案库里，保存三元组 $(c,s(c),d(c))$：程序、实测适应度、区分生态位的描述符。从 $\mathcal{P}_t$ 选多样的父代 $B_t$，用 $\pi(\cdot\mid B_t)$ 提议修改，只接纳正确的候选 $\mathcal{V}_t$。若评分稳定且各生态位保留精英：
+在 AlphaEvolve 式档案库里，保存三元组 $(c,s(c),d(c))$：程序、实测适应度、区分生态位的描述符。从 $\mathcal{P}_ t$ 选多样的父代 $B_t$，用 $\pi(\cdot\mid B_t)$ 提议修改，只接纳正确的候选 $\mathcal{V}_ t$。若评分稳定且各生态位保留精英：
 
 ```math
 \mathcal{P}_{t+1}=\mathrm{Select}(\mathcal{P}_{t}\cup\mathcal{V}_{t}),\qquad

@@ -48,14 +48,14 @@ PPO 取较小的 3.6。再提高一点概率，较小项仍是 3.6。CISPO 则�
 
 ### 从乘积法则看 Stop-Gradient
 
-令 $h_{it}=(x_i,y_{i,\lt t})$，$\ell_{it}=\log\pi_\theta(y_{it}\mid h_{it})$。旧策略和优势固定。省略下标，取 $a=1-\epsilon_{\mathrm{low}}$、$b=1+\epsilon_{\mathrm{high}}$：
+令 $h_{it}=(x_i,y_{i,\lt t})$， $\ell_{it}=\log\pi_\theta(y_{it}\mid h_{it})$。旧策略和优势固定。省略下标，取 $a=1-\epsilon_{\mathrm{low}}$、 $b=1+\epsilon_{\mathrm{high}}$：
 
 ```math
 r=e^{\ell-\ell_{\mathrm{old}}},\qquad w=\min(b,\max(a,r)),\qquad
 J_{\mathrm{PPO}}=\min(rA,wA).
 ```
 
-PPO 在未饱和分支利用 $\nabla_\theta r=r\nabla_\theta\ell$。CISPO 改用下面的目标。$m$ 标记有效动作，$\mathrm{sg}$ 前向原样返回，反向导数为零。
+PPO 在未饱和分支利用 $\nabla_\theta r=r\nabla_\theta\ell$。CISPO 改用下面的目标。 $m$ 标记有效动作， $\mathrm{sg}$ 前向原样返回，反向导数为零。
 
 ```math
 J_{\mathrm{CISPO}}=\mathbb{E}\left[
@@ -69,7 +69,7 @@ J_{\mathrm{CISPO}}=\mathbb{E}\left[
 +w_{it}A_i\nabla_\theta\ell_{it}.
 ```
 
-第一项为零，第二项就是手算的来源。注意区分两件事：每次前向都按最新的 $r$ 重算 $w$；在这次反向中，$w$ 却被当作常数。因此不能靠反复重算前向值做有限差分来检验这个 stop-gradient。
+第一项为零，第二项就是手算的来源。注意区分两件事：每次前向都按最新的 $r$ 重算 $w$；在这次反向中， $w$ 却被当作常数。因此不能靠反复重算前向值做有限差分来检验这个 stop-gradient。
 
 ### 读懂六种裁剪情形
 
@@ -152,7 +152,7 @@ POSTTRAINLAB_TARGET=exercises bash run-test 20
 <details>
 <summary>查看答案</summary>
 
-初次重放若分布一致，$r=1$，裁剪还没有生效。用 $r=2$ 和正优势再测，PPO 的斜率为 0，CISPO 为 $1.2A$。另取区间内的点检查是否误让权重参与求导。
+初次重放若分布一致， $r=1$，裁剪还没有生效。用 $r=2$ 和正优势再测，PPO 的斜率为 0，CISPO 为 $1.2A$。另取区间内的点检查是否误让权重参与求导。
 
 </details>
 

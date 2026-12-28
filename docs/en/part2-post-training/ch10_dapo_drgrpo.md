@@ -50,7 +50,7 @@ q_G(x)=1-p_x^G-(1-p_x)^G,\qquad
 p_{\mathrm{eff}}(x)=\frac{p_{\mathcal{D}}(x)q_G(x)}{\mathbb{E}_{x'\sim p_{\mathcal{D}}}[q_G(x')]}.
 ```
 
-With fresh independent prompts, expect $1/\mathbb{E}[q_G]$ proposals per acceptance. Two equally common prompt types with pass rates 0.5 and 0.9 have acceptance rates 0.5 and 0.18 for $G=2$. The first now accounts for $0.5/0.68\approx74$% of retained groups. This mix evolves with the policy.
+With fresh independent prompts, expect $1/\mathbb{E}[q_G]$ proposals per acceptance. Two equally common prompt types with pass rates 0.5 and 0.9 have acceptance rates 0.5 and 0.18 for $G=2$. The first now accounts for $0.5/0.68\approx74\%$ of retained groups. This mix evolves with the policy.
 
 **3. Token-level reduction.** For responses $I$ in retained groups, let $L_i$ count valid tokens and $A_i$ be standardized within each prompt. Without reference KL maximize
 

@@ -41,7 +41,7 @@ On-Policy Distillation（OPD）让学生生成前缀，再让冻结的老师沿�
 
 ### 两种期望
 
-固定提示 $x$，记学生为 $p=\pi_\theta$，老师为 $q$，$h_t=(x,y_{\lt t})$。自回归分解 $p(y\mid x)=\prod_t p(y_t\mid h_t)$ 对老师同样成立。于是：
+固定提示 $x$，记学生为 $p=\pi_\theta$，老师为 $q$， $h_t=(x,y_{\lt t})$。自回归分解 $p(y\mid x)=\prod_t p(y_t\mid h_t)$ 对老师同样成立。于是：
 
 ```math
 D_{\mathrm{KL}}(q \parallel p)=C_q-\mathbb{E}_{y\sim q}\sum_t\log p(y_t\mid h_t),
@@ -52,7 +52,7 @@ J=-D_{\mathrm{KL}}(p \parallel q)=\mathbb{E}_{y\sim p}\sum_t r_t,\qquad
 r_t=\log q(y_t\mid h_t)-\log p(y_t\mid h_t).
 ```
 
-常数 $C_q=\mathbb{E}_{y\sim q}\log q(y\mid x)$。展开 KL 时看两处：谁在期望的下标里，谁就负责生成；把整条序列的概率取对数，乘积就变成逐步相加。以下假设相关概率有共同支持，且可交换求导与求和。
+常数 $C_q=\mathbb{E}_ {y\sim q}\log q(y\mid x)$。展开 KL 时看两处：谁在期望的下标里，谁就负责生成；把整条序列的概率取对数，乘积就变成逐步相加。以下假设相关概率有共同支持，且可交换求导与求和。
 
 第一式的常数与学生无关，最小化它就是老师样本上的 SFT。Forward KL 倾向覆盖老师的模式：漏掉老师赋正概率的答案，损失可趋于无穷。第二式最大化负 Reverse KL，学生把概率放在老师几乎排除的答案上代价很大；容量有限时可以集中模仿少数模式。最后再对提示池取平均。
 

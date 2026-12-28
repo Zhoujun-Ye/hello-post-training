@@ -36,9 +36,9 @@ With $\lambda=0.5$, stop after one step with weight 0.5, after two with 0.25, an
 
 There is a shortcut. Use the TD errors $(0.3,-0.1,0.4)$ and read from right to left:
 
-1. $\hat{A}_3=0.4$
-2. $\hat{A}_2=-0.1+0.5\cdot0.4=0.1$
-3. $\hat{A}_1=0.3+0.5\cdot0.1=0.35$
+1. $\hat{A}_ 3=0.4$
+2. $\hat{A}_ 2=-0.1+0.5\cdot0.4=0.1$
+3. $\hat{A}_ 1=0.3+0.5\cdot0.1=0.35$
 
 The match is exact, not a numerical coincidence. We will derive it twice, once by canceling values and once by counting how often each residual enters the mixture.
 
@@ -149,7 +149,7 @@ Each horizon subtracted the same $V_t$. Since the weights sum to one, adding it 
 Y_t=\hat{A}_{t}+V_t=\sum_{n=1}^\infty w_n G_t^{(n)}=G_t^\lambda.
 ```
 
-Insert the advantage recursion, cancel $-V_t+V_t$, and replace $\hat{A}_{t+1}$ by $Y_{t+1}-V_{t+1}$:
+Insert the advantage recursion, cancel $-V_t+V_t$, and replace $\hat{A}_ {t+1}$ by $Y_{t+1}-V_{t+1}$:
 
 ```math
 Y_t=r_t+\gamma V_{t+1}+\gamma\lambda(Y_{t+1}-V_{t+1})

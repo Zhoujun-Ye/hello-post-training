@@ -54,7 +54,7 @@ Multi-turn GRPO (MT-GRPO) first compares outcomes across attempts at the same ta
 ### From rollout to masked DAPO
 
 1. Freeze $\pi_{\theta_{\mathrm{old}}}$. Reset the sandbox per attempt and collect $G$ attempts per prompt. Mark sampled tokens 1 and injected tokens 0. Stop at submission, turn limit or context limit, then verify the final state.
-2. Remove infrastructure faults before computing statistics. Dynamic Sampling skips groups with no outcome variation. On retained groups use $\hat{A}_i=R_i-\bar{R}$ with $\bar{R}$ the valid group mean. Some GRPO variants additionally divide by group standard deviation.
+2. Remove infrastructure faults before computing statistics. Dynamic Sampling skips groups with no outcome variation. On retained groups use $\hat{A}_ i=R_i-\bar{R}$ with $\bar{R}$ the valid group mean. Some GRPO variants additionally divide by group standard deviation.
 3. Hold the old scores and advantages fixed across update epochs. Recompute new scores with the full prefix, including tool output. For retained trajectories define
 
 ```math
@@ -160,7 +160,7 @@ A policy that ignores the diagnostic cannot benefit from asking. Improve the con
 
 **34b `mt_dapo_loss`.** Use `[B,G,T]` inputs and `[B,G]` outcomes and fault flags. Per prompt, exclude faults (possibly NaN) before centering, keep ordinary budget failures and skip constant groups. Ignore observations (turn -1). Find the last action turn separately for each valid trajectory. Discount centered credit by `gamma ** (last_turn - turn)`. Clip token ratios `exp(new - old)` asymmetrically with `eps_low` and `eps_high` and return negative mean gain over active action tokens. Both losses return differentiable zero if empty; only `new` gets gradients.
 
-**35a `token_coefficients`.** Given `[B,T]` masks and turn IDs and `[B]` episode credit, return detached DAPO then GSPO **ascent** coefficients `[B,T]` at ratio one, not loss derivatives. Compare $\hat{A}_{i}/\sum_j N_j$ with $\hat{A}_{i}/(n_{i,k}\sum_j T_j)$ on actions. Count distinct turns per row, ignoring gaps and keeping equal IDs on different rows separate. Zero observations and all-empty batches.
+**35a `token_coefficients`.** Given `[B,T]` masks and turn IDs and `[B]` episode credit, return detached DAPO then GSPO **ascent** coefficients `[B,T]` at ratio one, not loss derivatives. Compare $\hat{A}_ {i}/\sum_j N_j$ with $\hat{A}_ {i}/(n_{i,k}\sum_j T_j)$ on actions. Count distinct turns per row, ignoring gaps and keeping equal IDs on different rows separate. Zero observations and all-empty batches.
 
 **35b `task_shares`.** Take absolute values of `[B,T]` coefficients before summing by `task_ids [B]` and normalizing to `[num_tasks]`. Zero absent tasks and zero-total batches. These are scalar shares before network Jacobians, not parameter gradient norms.
 

@@ -51,7 +51,7 @@ GSPO gate                 active         active
 
 ### Sequence-Level Importance Ratio：先平均对数，再指数化
 
-设 $h_{i,t}=(x,y_{i,\lt t})$，$b=\pi_{\theta_{\mathrm{old}}}$，$L_i$ 是有效回答长度。自回归分解给出精确序列比：
+设 $h_{i,t}=(x,y_{i,\lt t})$， $b=\pi_{\theta_{\mathrm{old}}}$， $L_i$ 是有效回答长度。自回归分解给出精确序列比：
 
 ```math
 r_{i,t}=\frac{\pi_\theta(y_{i,t}\mid h_{i,t})}{b(y_{i,t}\mid h_{i,t})},\qquad
@@ -67,7 +67,7 @@ u_i=\frac{1}{L_i}\sum_{t=1}^{L_i}
 \qquad s_i=e^{u_i}=\left(\prod_t r_{i,t}\right)^{1/L_i}.
 ```
 
-现在答案是 1.01。这个几何平均是代理目标的一部分，不再是把旧序列分布精确换成新分布的重要性权重。沿用组内标准化优势 $\hat{A}_i=(R_i-\bar{R})/(\hat{\sigma}+\delta)$，每条回答只比较一次：
+现在答案是 1.01。这个几何平均是代理目标的一部分，不再是把旧序列分布精确换成新分布的重要性权重。沿用组内标准化优势 $\hat{A}_ i=(R_i-\bar{R})/(\hat{\sigma}+\delta)$，每条回答只比较一次：
 
 ```math
 J_{\mathrm{GSPO}}=\mathbb{E}\left[\frac{1}{G}\sum_i
@@ -84,7 +84,7 @@ J_{\mathrm{GSPO}}=\mathbb{E}\left[\frac{1}{G}\sum_i
 \nabla_\theta J_i^{\mathrm{GSPO}}=I_i\frac{s_i\hat{A}_{i}}{L_i}\sum_t g_{i,t}.
 ```
 
-正优势且 $s_i\gt 1+\epsilon_h$，或负优势且 $s_i\lt 1-\epsilon_l$ 时，$I_i=0$。采样与回放分布一致时，起点比值全为一，两式相同。复用数据后才看得出不同：GSPO 让所有有效位置共用一个系数，但每个位置的 score 向量依然不同。
+正优势且 $s_i\gt 1+\epsilon_h$，或负优势且 $s_i\lt 1-\epsilon_l$ 时， $I_i=0$。采样与回放分布一致时，起点比值全为一，两式相同。复用数据后才看得出不同：GSPO 让所有有效位置共用一个系数，但每个位置的 score 向量依然不同。
 
 ```text
 ids, mask, old = cached_sample_groups(actor, prompts, attention_mask, G)
@@ -110,9 +110,9 @@ repeat epochs:
 \underbrace{\frac{b}{a}}_{\mathrm{engine}}.
 ```
 
-左边的整体变化可能在第一次更新前就不为一。固定前缀，若 $a$ 覆盖 $b$ 的支持集，$\rho(v)=b(v)/a(v)$ 使 $\mathbb{E}_a[\rho f]=\sum_v b(v)f(v)=\mathbb{E}_b[f]$。这只校正给定前缀的动作，不能补回没采到的前缀。
+左边的整体变化可能在第一次更新前就不为一。固定前缀，若 $a$ 覆盖 $b$ 的支持集， $\rho(v)=b(v)/a(v)$ 使 $\mathbb{E}_ a[\rho f]=\sum_v b(v)f(v)=\mathbb{E}_ b[f]$。这只校正给定前缀的动作，不能补回没采到的前缀。
 
-尾部 token 可能有 $a(v)=0.001,b(v)=0.02$，权重高达 20。设上限 $C=5$，对该 token 的指示函数，期望贡献从 0.02 降到 0.005。少掉的 0.015 就是截断偏差的大小。一般地，令 $(z)_+=\max(z,0)$，由 $\min(\rho,C)=\rho-(\rho-C)_+$ 得
+尾部 token 可能有 $a(v)=0.001,b(v)=0.02$，权重高达 20。设上限 $C=5$，对该 token 的指示函数，期望贡献从 0.02 降到 0.005。少掉的 0.015 就是截断偏差的大小。一般地，令 $(z)_ {+}=\max(z,0)$，由 $\min(\rho,C)=\rho-(\rho-C)_ {+}$ 得
 
 ```math
 \mathbb{E}_{a}[\min(\rho,C)f]=\mathbb{E}_{b}[f]-\mathbb{E}_{a}[(\rho-C)_+f].

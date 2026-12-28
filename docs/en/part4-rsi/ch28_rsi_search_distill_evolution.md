@@ -54,7 +54,7 @@ T_{\mathrm{RS}}(y\mid x)=\frac{\pi(y\mid x)\mathbf{1}[R(x,y)=1]}{p(x)},\qquad
 \mu_{\mathrm{solved}}(x)\propto\mu(x)[1-(1-p(x))^N].
 ```
 
-With no support ($p=0$) there is no target. For analysis only, leave those prompts unchanged. Since $R^2=R$, the ideal conditional reward is $p/p=1$ elsewhere. Thus the ideal search gain is $\mathbb{E}_\mu[(1-p)\mathbf{1}[p\gt 0]]$. Tiny positive $p$ gives a huge ideal gap but almost no finite-budget data.
+When $p=0$, there is no support and hence no target. For analysis only, leave those prompts unchanged. Since $R^2=R$, the ideal conditional reward is $p/p=1$ elsewhere. Thus the ideal search gain is $\mathbb{E}_ \mu[(1-p)\mathbf{1}[p\gt 0]]$. Tiny positive $p$ gives a huge ideal gap but almost no finite-budget data.
 
 For graded rewards, a soft alternative is the Gibbs tilt. Here $\beta$ is **inverse temperature**:
 
@@ -63,7 +63,7 @@ T_\beta(y)=\frac{\pi(y)e^{\beta R(y)}}{Z(\beta)},\qquad
 Z(\beta)=\sum_y\pi(y)e^{\beta R(y)}.
 ```
 
-At zero we recover $\pi$. For binary rewards the passing mass is $pe^\beta/(1-p+pe^\beta)$, so the large-$\beta$ limit recovers rejection sampling when $p\gt 0$. To see why reward improves, differentiate the normalizer twice:
+At zero we recover $\pi$. For binary rewards the passing mass is $pe^\beta/(1-p+pe^\beta)$, so for $p\gt 0$ we recover rejection sampling as $\beta$ tends to infinity. To see why reward improves, differentiate the normalizer twice:
 
 ```math
 \mathbb{E}_{T_\beta}R=\frac{Z'}{Z},\qquad
@@ -103,7 +103,7 @@ How much reward can the fitted student lose? For $0\le R\le1$, subtract $1/2$ be
 =D_{\mathrm{TV}}(T,q)\le\sqrt{D_{\mathrm{KL}}(T \parallel q)/2}.
 ```
 
-Average over the **same** $\mu$ and apply Jensen to the concave square root. Write $\varepsilon=\mathbb{E}_{\mu} D_{\mathrm{KL}}(T \parallel q)$ and $J(q)=\mathbb{E}_{\mu,q}R$. Add and subtract the teacher score:
+Average over the **same** $\mu$ and apply Jensen to the concave square root. Write $\varepsilon=\mathbb{E}_ {\mu} D_{\mathrm{KL}}(T \parallel q)$ and $J(q)=\mathbb{E}_ {\mu,q}R$. Add and subtract the teacher score:
 
 ```math
 J(q)-J(\pi)=\underbrace{J(T)-J(\pi)}_{\Delta_{\mathrm{search}}}
@@ -114,9 +114,9 @@ A gap of 0.12 and residual KL of 0.02 nats guarantee at least 0.02 gain under th
 
 ### 3. What persists: curriculum, archive or researcher?
 
-In self-play, validate and deduplicate proposed tasks near $0\lt \hat{p}_k(x)\lt 1$, search them, fit verified targets, then compare with a fixed-pool run. A measured zero in a small pilot is not proof of zero support. Keep old task families in validation.
+In self-play, validate and deduplicate proposed tasks near $0\lt \hat{p}_ k(x)\lt 1$, search them, fit verified targets, then compare with a fixed-pool run. A measured zero in a small pilot is not proof of zero support. Keep old task families in validation.
 
-In an AlphaEvolve-style archive, store triples $(c,s(c),d(c))$: program, measured fitness and niche descriptor. Sample diverse parents $B_t$ from $\mathcal{P}_t$, propose edits from $\pi(\cdot\mid B_t)$, and admit only correct edits $\mathcal{V}_t$. With stable scores and elitism in each niche:
+In an AlphaEvolve-style archive, store triples $(c,s(c),d(c))$: program, measured fitness and niche descriptor. Sample diverse parents $B_t$ from $\mathcal{P}_ t$, propose edits from $\pi(\cdot\mid B_t)$, and admit only correct edits $\mathcal{V}_ t$. With stable scores and elitism in each niche:
 
 ```math
 \mathcal{P}_{t+1}=\mathrm{Select}(\mathcal{P}_{t}\cup\mathcal{V}_{t}),\qquad

@@ -32,7 +32,7 @@ flowchart LR
 
 **从左往右看选择，从右往左算分数。** 左边是尚未选择的前缀，中间固定一个动作，右边是执行动作后的状态。图中右上角的 0 是交卷后还剩的价值，交卷那一步的 0.6 分另算。
 
-1. **填右栏。** 终点没有下一步，价值为 0。$u$ 只剩一个得 1 分的动作，所以 $V^\pi(u)=1$。
+1. **填右栏。** 终点没有下一步，价值为 0。 $u$ 只剩一个得 1 分的动作，所以 $V^\pi(u)=1$。
 2. **填中栏。** 交卷值 $0.6+0.9\cdot0=0.6$，继续值 $0+0.9\cdot1=0.9$。
 3. **填左栏。** 评估当前策略，得到 $0.75(0.6)+0.25(0.9)=0.675$。最优控制取较大值 0.9。此处后续没有选择，所以只改第一步就能多得 $0.9-0.675=0.225$。
 
@@ -96,7 +96,7 @@ V^\pi=r^\pi+\gamma P^\pi V^\pi
 \quad\Longleftrightarrow\quad (I-\gamma P^\pi)V^\pi=r^\pi.
 ```
 
-在小例子里，$s$ 这一行可以直接读成 $V^\pi(s)=0.45+0.9\cdot0.25 V^\pi(u)$。其中 $0.45=0.75\cdot0.6$ 是期望即时奖励，只有四分之一的概率能到达 $u$。把 $V^\pi(u)=1$ 代回，还是 0.675。
+在小例子里， $s$ 这一行可以直接读成 $V^\pi(s)=0.45+0.9\cdot0.25 V^\pi(u)$。其中 $0.45=0.75\cdot0.6$ 是期望即时奖励，只有四分之一的概率能到达 $u$。把 $V^\pi(u)=1$ 代回，还是 0.675。
 
 为什么 $\gamma\lt 1$ 时可逆？记 $M=\gamma P^\pi$。矩阵元素非负，最大绝对行和 $\Vert P^\pi\Vert_\infty=1$，故 $\Vert M^k\Vert_\infty\le\gamma^k$。展开乘积，中间各次幂正负抵消：
 
@@ -140,7 +140,7 @@ Q^{\star}(s,a)=r(s,a)+\gamma\sum_{s'}P(s'\mid s,a)\max_b Q^{\star}(s',b).
 |\max_a f(a)-\max_a g(a)|\le\max_a|f(a)-g(a)|.
 ```
 
-于是两个算子都满足 $\Vert\mathcal{T}U-\mathcal{T}V\Vert_\infty\le\gamma d$。有限维表格空间完备，当 $\gamma\lt 1$ 时，由 Banach 不动点定理，各自存在唯一解 $W$（即 $V^\pi$ 或 $V^{\star}$）。每轮同步更新都和 $\mathcal{T}W=W$ 比较，反复代入就有：
+于是两个算子都满足 $\Vert\mathcal{T}U-\mathcal{T}V\Vert_\infty\le\gamma d$。有限维表格空间完备，当 $\gamma\lt 1$ 时，由 Banach 不动点定理，各自存在唯一解 $W$ （即 $V^\pi$ 或 $V^{\star}$）。每轮同步更新都和 $\mathcal{T}W=W$ 比较，反复代入就有：
 
 ```math
 \Vert V_k-W\Vert_\infty\le\gamma\Vert V_{k-1}-W\Vert_\infty

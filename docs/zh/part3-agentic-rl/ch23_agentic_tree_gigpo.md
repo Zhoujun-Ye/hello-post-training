@@ -45,7 +45,7 @@ Step-Level Credit Assignment 的难点是找到可比的决策。Tree-GRPO 在�
 
 ### Tree-GRPO：每片叶子做两次比较（36c）
 
-记 $\mathcal{T}_j$ 为第 $j$ 棵树的完整轨迹组，$\mathcal{P}$ 为同一提示下所有完整轨迹组成的大组。即使奖励相同，每片采出的叶子也单独计数。用 $\mu_S,\sigma_S$ 表示组 $S$ 的奖励均值与总体标准差，论文公式 6–7 给完整轨迹 $H$ 的分数为
+记 $\mathcal{T}_ j$ 为第 $j$ 棵树的完整轨迹组， $\mathcal{P}$ 为同一提示下所有完整轨迹组成的大组。即使奖励相同，每片采出的叶子也单独计数。用 $\mu_S,\sigma_S$ 表示组 $S$ 的奖励均值与总体标准差，论文公式 6–7 给完整轨迹 $H$ 的分数为
 
 ```math
 Z_S(H)=\frac{R(H)-\mu_S}{\sigma_S+\delta},
@@ -102,7 +102,7 @@ C_b=\frac{B-1}{B}Y_b-\frac{1}{B}\sum_{j\ne b}Y_j
 
 ### GiGPO：复用访问记录，不用快照（36b）
 
-先在同一任务的轨迹之间算出 Episode Credit $\hat{A}_{i}^{\mathrm{ep}}$。再倒推每轮剩余回报，按 Anchor State $s=\phi(h_{i,k})$ 归并**访问记录**，不要求轮次相同：
+先在同一任务的轨迹之间算出 Episode Credit $\hat{A}_ {i}^{\mathrm{ep}}$。再倒推每轮剩余回报，按 Anchor State $s=\phi(h_{i,k})$ 归并**访问记录**，不要求轮次相同：
 
 ```math
 G_{i,k}=\sum_{m=k}^{T_i}\gamma^{m-k}r_{i,m},

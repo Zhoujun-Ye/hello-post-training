@@ -43,7 +43,7 @@ Multiply each coefficient by its response length and check that the two totals s
 
 ### Twelve actor updates at a glance
 
-Read the next two tables together. $G$ counts trajectories, $L_i$ counts actions, $N=\sum_i L_i$, $Z$ is a chosen normalizer. Suppress indices on token ratio $r$, geometric sequence ratio $s$ and directional gate $C$. Write $D_i=R_i-\bar{R}$, $H_i=D_i/\hat{\sigma}_R$ for nonconstant groups. All rows mask non-actions.
+Read the next two tables together. $G$ counts trajectories, $L_i$ counts actions, $N=\sum_i L_i$, $Z$ is a chosen normalizer. Suppress indices on token ratio $r$, geometric sequence ratio $s$ and directional gate $C$. Write $D_i=R_i-\bar{R}$, $H_i=D_i/\hat{\sigma}_ R$ for nonconstant groups. All rows mask non-actions.
 
 | Method | Data and credit | Weight per action | Gate and regularization |
 |---|---|---|---|
@@ -53,12 +53,12 @@ Read the next two tables together. $G$ counts trajectories, $L_i$ counts actions
 | GRPO | Sibling outcomes $H_i$ | $rC(r)/(G L_i)$ | Symmetric token gate; direct $k_3$ penalty |
 | DAPO | Filtered mixed groups, $H_i$ | $rC(r)/N$ | Wider upper gate; no reference KL |
 | Dr. GRPO | Sibling outcomes $D_i$ | $rC(r)/(G L_{\max})$ | Symmetric token gate; optional $k_3$ |
-| GSPO | Group advantage $\hat{A}_i$ | $sC(s)/(G L_i)$ | Sequence gate; optional $k_3$ |
-| CISPO | Group advantage $\hat{A}_i$ | $\mathrm{sg}[\mathrm{clip}(r,l,h)]/Z$ | Cap weight, no hard stop; optional $k_3$ |
+| GSPO | Group advantage $\hat{A}_ i$ | $sC(s)/(G L_i)$ | Sequence gate; optional $k_3$ |
+| CISPO | Group advantage $\hat{A}_ i$ | $\mathrm{sg}[\mathrm{clip}(r,l,h)]/Z$ | Cap weight, no hard stop; optional $k_3$ |
 | OPD | Student prefixes, $\log\pi_{\mathrm{teacher}}-\log\pi_\theta$ | Fresh or clipped student weight | Token rule; implicit reverse KL |
 | MT-GRPO / MT-GSPO | One episode advantage across turns | Masked token $r$ or turn $s_{i,k}$ with reduction | Token or turn; optional $k_3$ |
 | Tree-GRPO | Branch $v_b$ vs parent $u$: $\hat{V}(v_b)-\hat{V}(u)$ | Masked branch token ratio with reduction | Token or turn; optional $k_3$ |
-| GiGPO | Independent revisits, $\hat{A}_{i}^{\mathrm{ep}}+\omega\hat{A}_{i,k}^{\mathrm{step}}$ | Masked token ratio with reduction | Token or turn; optional $k_3$ |
+| GiGPO | Independent revisits, $\hat{A}_ {i}^{\mathrm{ep}}+\omega\hat{A}_ {i,k}^{\mathrm{step}}$ | Masked token ratio with reduction | Token or turn; optional $k_3$ |
 
 | Choice | What it buys | What to inspect first |
 |---|---|---|
@@ -82,14 +82,14 @@ m_{i,t}\thinspace w_{i,t}(\theta)\thinspace\hat{A}_{i,t}\thinspace g_{i,t}.
 
 This is **already a gradient**, excluding critic losses, separate regularizers and full-vocabulary distillation. $m=1$ on assistant actions, zero on prompts and tool outputs. Mask the score, not the context. A local loss reproducing the direction under gradient descent is $-\sum m\thinspace\mathrm{sg}[w\hat{A}]\log\pi_\theta$, where $\mathrm{sg}$ means Stop-Gradient. Do not apply that detach to the live ratio in a PPO objective before deriving its gradient.
 
-**Credit.** At a fixed state $\mathbb{E}_\pi g=\nabla\sum_a\pi(a)=0$, so subtracting an action-independent baseline preserves the mean, though a poor baseline can raise variance. GAE uses
+**Credit.** At a fixed state $\mathbb{E}_ \pi g=\nabla\sum_a\pi(a)=0$, so subtracting an action-independent baseline preserves the mean, though a poor baseline can raise variance. GAE uses
 
 ```math
 \delta_t=R_t+\gamma V_\phi(s_{t+1})-V_\phi(s_t),\qquad
 \hat{A}_{t}=\sum_{j\ge0}(\gamma\lambda)^j\delta_{t+j}.
 ```
 
-At $\lambda=1$ the intermediate values telescope, leaving the return minus the baseline at a true terminal with zero bootstrap. Smaller $\lambda$ leaves intermediate critic errors. For independent siblings, $D_i=\frac{G-1}{G}(R_i-\bar{R}_{-i})$ exactly. Inclusive centering thus shrinks the leave-one-out signal uniformly for fixed $G$; dividing by group standard deviation adds a **sample-dependent** scale.
+At $\lambda=1$ the intermediate values telescope, leaving the return minus the baseline at a true terminal with zero bootstrap. Smaller $\lambda$ leaves intermediate critic errors. For independent siblings, $D_i=\frac{G-1}{G}(R_i-\bar{R}_ {-i})$ exactly. Inclusive centering thus shrinks the leave-one-out signal uniformly for fixed $G$; dividing by group standard deviation adds a **sample-dependent** scale.
 
 ### B. Importance Ratio and the clipping gate
 
@@ -113,11 +113,11 @@ Use Exercise 12 notation throughout: $p=\pi_\theta$ is current, $q$ is frozen, $
 
 | Objective or statistic | Value in expectation | Gradient with respect to policy parameters |
 |---|---|---|
-| Forward KL $F$ | $D_{\mathrm{KL}}(q \parallel p)$ | $-\mathbb{E}_q g$ |
-| Reverse KL $B$ | $D_{\mathrm{KL}}(p \parallel q)$ | $\mathbb{E}_p[dg]$ |
+| Forward KL $F$ | $D_{\mathrm{KL}}(q \parallel p)$ | $-\mathbb{E}_ q g$ |
+| Reverse KL $B$ | $D_{\mathrm{KL}}(p \parallel q)$ | $\mathbb{E}_ p[dg]$ |
 | $k_1=d$ | $B$ | $0$ |
-| $k_2=d^2/2$ | $\mathbb{E}_p[d^2]/2$ | $\mathbb{E}_p[dg]$ |
-| $k_3=u-1+d$ | $B$ | $\mathbb{E}_p[(1-u)g]=\nabla F$ |
+| $k_2=d^2/2$ | $\mathbb{E}_ p[d^2]/2$ | $\mathbb{E}_ p[dg]$ |
+| $k_3=u-1+d$ | $B$ | $\mathbb{E}_ p[(1-u)g]=\nabla F$ |
 
 The first two rows differentiate the exact divergences. The last three average derivatives of the statistic **holding sampling weights fixed**. These are not three new divergences. $k_1$ can be negative; $k_2$ is nonnegative but only a local approximation in value since $e^{-d}-1+d=d^2/2+O(d^3)$.
 
@@ -130,14 +130,14 @@ The first two rows differentiate the exact divergences. The last three average d
 
 Forward KL penalizes missing target mass (SFT, RFT); reverse KL penalizes putting mass where the target is tiny (RLHF regularization, OPD). With unrestricted capacity both minimize at $p=q$. Coverage and mode seeking describe pressures under constraints, not guarantees about Pass@k.
 
-**Why the last row flips direction.** Since $\log u\le u-1$, $k_3\ge0$. Since $\mathbb{E}_p u=\sum q=1$, its expected value is $B$. But $\nabla u=-ug$ and $\nabla d=g$, so
+**Why the last row flips direction.** Since $\log u\le u-1$, $k_3\ge0$. Since $\mathbb{E}_ p u=\sum q=1$, its expected value is $B$. But $\nabla u=-ug$ and $\nabla d=g$, so
 
 ```math
 \nabla\sum_y\mathrm{sg}[p(y)]k_3(y)
 =\mathbb{E}_p[(1-u)g]=\mathbb{E}_p g-\mathbb{E}_q g=\nabla F.
 ```
 
-Remove the detach and the missing score term $\mathbb{E}_p[k_3 g]$ returns, restoring $\nabla B$. Alternatively, put $\log q-\log p$ into a frozen reward and negate the ascent surrogate for minimization:
+Remove the detach and the missing score term $\mathbb{E}_ p[k_3 g]$ returns, restoring $\nabla B$. Alternatively, put $\log q-\log p$ into a frozen reward and negate the ascent surrogate for minimization:
 
 ```math
 L_{\mathrm{reward}}=-\sum_y\mathrm{sg}[p(y)]\mathrm{sg}[-d(y)]\log p(y),
@@ -149,7 +149,7 @@ Its scalar need not equal $B$. For $p=(0.8,0.2)$ and $q=(0.5,0.5)$, the first-lo
 ## 4. Engineering Insights & Common Pitfalls
 
 > [!WARNING]
-> Stale samples replace the outer $p$ by a behavior distribution. Neither $\mathbb{E}_p g=0$ nor cancellation of $p$ against $q/p$ can be used unchanged. A clipped action ratio does not restore the full prefix distribution. Measure realized KL and sign-specific clipping separately.
+> Stale samples replace the outer $p$ by a behavior distribution. Neither $\mathbb{E}_ p g=0$ nor cancellation of $p$ against $q/p$ can be used unchanged. A clipped action ratio does not restore the full prefix distribution. Measure realized KL and sign-specific clipping separately.
 
 > [!TIP]
 > For uniformly failing groups, branch at a shared prefix with equal remaining budgets. If outcomes differ, improve credit assignment. If every branch fails, test the continuation policy and verifier first. Equal final scores need not imply equal teacher feedback.

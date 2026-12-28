@@ -78,6 +78,8 @@ An `OK` means the reference solution passed. Now try it yourself:
 2. Run `POSTTRAINLAB_TARGET=exercises bash run-test 1` to check your code. Stuck? Read the [test case](tests/test_01_returns.py) before comparing your code with the [worked solution](reference/01_returns.py).
 3. Move on to [exercise 2](exercises/02_response_log_probs.py) to compute log probabilities for each response token. Change the number in the command to `2`.
 
+Training exercises import the [rollout helpers](exercises/_rollout.py) they need. Use `generate` to sample, `score` for selected-token log-probabilities and `replay` for raw model outputs. For batched updates, supply the loss numerator and normalization mass to `optimize`, which handles gradient accumulation and optimizer steps.
+
 <details>
 <summary>How do I keep my answers separate or run the whole suite?</summary>
 

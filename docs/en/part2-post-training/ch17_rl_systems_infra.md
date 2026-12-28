@@ -125,7 +125,7 @@ resume_with_new_version()
 
 ### One Ratio, Two Discrepancies
 
-For the same prefix and action, denote selected probabilities by $n=\pi^{\mathrm{train}}_{\theta_k}$, $o=\pi^{\mathrm{train}}_{\theta_{k-\tau}}$ and $b=\pi^{\mathrm{infer}}_{\theta_{k-\tau}}$. Multiply and divide by positive o:
+For the same prefix and action, denote selected probabilities by $n=\pi^{\mathrm{train}}_ {\theta_k}$, $o=\pi^{\mathrm{train}}_ {\theta_{k-\tau}}$ and $b=\pi^{\mathrm{infer}}_ {\theta_{k-\tau}}$. Multiply and divide by positive o:
 
 ```math
 \rho=\frac{n}{b}=\underbrace{\frac{n}{o}}_{\text{policy lag}}\underbrace{\frac{o}{b}}_{\text{engine mismatch}},

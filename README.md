@@ -78,6 +78,8 @@ POSTTRAINLAB_TARGET=reference bash run-test 1
 2. 运行 `POSTTRAINLAB_TARGET=exercises bash run-test 1` 检查自己的实现。没通过？先看[测试用例](tests/test_01_returns.py)，再对照[参考解答](reference/01_returns.py)。
 3. 接着做 [第 2 题](exercises/02_response_log_probs.py)，算出回答中每个 token 的对数概率。把命令里的题号换成 `2` 即可。
 
+训练题已按需导入 [Rollout 工具](exercises/_rollout.py)。直接调用 `generate` 采样、`score` 计算所选词元的对数概率、`replay` 获取模型原始输出。多轮分批更新时，定义损失分子和归一化分母，交给 `optimize` 累积梯度并更新参数。
+
 <details>
 <summary>怎样单独保存作业，或一次运行全部测试？</summary>
 

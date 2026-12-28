@@ -115,12 +115,28 @@ class ContractTests(unittest.TestCase):
                     if in_code:
                         continue
                     self.assertNotRegex(line, forbidden, location)
-                    self.assertNotIn("$$", line, location)
                     if "$" in line:
+                        # Dollar signs in code spans are literal, not math delimiters.
+                        line = re.sub(r"(`+).*?\1", "`", line)
+                        self.assertNotIn("$$", line, location)
                         parts = line.split("$")
                         self.assertEqual(len(parts) % 2, 1, location)
-                        for tex in parts[1::2]:
+                        for j in range(1, len(parts), 2):
+                            before, tex, after = parts[j - 1:j + 2]
+                            self.assertTrue(
+                                not before or before.endswith(" "),
+                                f"{location}: insert a space before ${tex}$",
+                            )
+                            self.assertNotRegex(after, r"^[\w（%-]", location)
                             self.assertEqual(tex, tex.strip(), location)
+                            self.assertNotIn("`", tex, location)
+                            self.assertNotRegex(tex, r"(?<!\\)%", location)
+                            # GFM can pair an emphasis opener with a later formula's
+                            # underscore. Require a space even for a lone opener.
+                            self.assertNotRegex(
+                                tex, r"(?:^|[\W_])_\S",
+                                f"{location}: add a space after the subscript underscore",
+                            )
                             if line.lstrip().startswith("|"):
                                 self.assertNotIn("|", tex, location)
                             check_math(tex)
