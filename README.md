@@ -135,85 +135,85 @@ POSTTRAINLAB_TARGET=reference bash run-test
 
 ### I · 强化学习基础
 
-| 章节 | PyTorch 练习 | 配套资料 |
-| :--- | :--- | :--- |
-| <a name="ch-1"></a>[01 强化学习基本概念](docs/zh/part1-foundations/ch01_fundamentals.md) | 阅读 | |
-| <a name="ch-2"></a>[02 贝尔曼方程](docs/zh/part1-foundations/ch02_bellman.md) | 阅读 | |
-| <a name="ch-3"></a>[03 策略梯度与基线](docs/zh/part1-foundations/ch03_policy_gradient_baselines.md) | <a name="ex-1"></a>[1. 折扣回报](exercises/01_returns.py) | [测试](tests/test_01_returns.py) · [解答](reference/01_returns.py) |
-|  | <a name="ex-2"></a>[2. 回答的逐 token 对数概率](exercises/02_response_log_probs.py) | [测试](tests/test_02_response_log_probs.py) · [解答](reference/02_response_log_probs.py) |
-|  | <a name="ex-3"></a>[3. REINFORCE 与基线](exercises/03_reinforce.py) | [测试](tests/test_03_reinforce.py) · [解答](reference/03_reinforce.py) |
-|  | <a name="ex-4"></a>[4. REINFORCE 训练步](exercises/04_reinforce_step.py) | [测试](tests/test_04_reinforce_step.py) · [解答](reference/04_reinforce_step.py) |
-| <a name="ch-4"></a>[04 价值函数、TD 与 Actor-Critic](docs/zh/part1-foundations/ch04_value_td_actor_critic.md) | 参见[练习 5](#ex-5) | |
-| <a name="ch-5"></a>[05 多步回报与 GAE](docs/zh/part1-foundations/ch05_nstep_gae.md) | <a name="ex-5"></a>[5. 广义优势估计（GAE）](exercises/05_gae.py) | [测试](tests/test_05_gae.py) · [解答](reference/05_gae.py) |
+| 章节 | 核心内容 | PyTorch 练习 | 配套资料 |
+| :--- | :--- | :--- | :--- |
+| <a name="ch-1"></a>[01 强化学习基本概念](docs/zh/part1-foundations/ch01_fundamentals.md) | MDP 建模、轨迹概率分解、折扣回报、价值函数与优势 | 阅读 | |
+| <a name="ch-2"></a>[02 贝尔曼方程](docs/zh/part1-foundations/ch02_bellman.md) | 贝尔曼期望与最优方程、压缩映射与不动点收敛 | 阅读 | |
+| <a name="ch-3"></a>[03 策略梯度与基线](docs/zh/part1-foundations/ch03_policy_gradient_baselines.md) | 对数导数技巧、Reward-to-Go、无偏基线与最优方差缩减 | <a name="ex-1"></a>[1. 折扣回报](exercises/01_returns.py) | [测试](tests/test_01_returns.py) · [解答](reference/01_returns.py) |
+|  | | <a name="ex-2"></a>[2. 回答的逐 token 对数概率](exercises/02_response_log_probs.py) | [测试](tests/test_02_response_log_probs.py) · [解答](reference/02_response_log_probs.py) |
+|  | | <a name="ex-3"></a>[3. REINFORCE 与基线](exercises/03_reinforce.py) | [测试](tests/test_03_reinforce.py) · [解答](reference/03_reinforce.py) |
+|  | | <a name="ex-4"></a>[4. REINFORCE 训练步](exercises/04_reinforce_step.py) | [测试](tests/test_04_reinforce_step.py) · [解答](reference/04_reinforce_step.py) |
+| <a name="ch-4"></a>[04 价值函数、TD 与 Actor-Critic](docs/zh/part1-foundations/ch04_value_td_actor_critic.md) | 时序差分自举、TD 误差与 Actor-Critic 架构 | 参见[练习 5](#ex-5) | |
+| <a name="ch-5"></a>[05 多步回报与 GAE](docs/zh/part1-foundations/ch05_nstep_gae.md) | 多步回报、偏差—方差权衡与广义优势估计递推 | <a name="ex-5"></a>[5. 广义优势估计（GAE）](exercises/05_gae.py) | [测试](tests/test_05_gae.py) · [解答](reference/05_gae.py) |
 
 <a name="post-training"></a>
 
 ### II · 大模型后训练
 
-| 章节 | PyTorch 练习 | 配套资料 |
-| :--- | :--- | :--- |
-| <a name="ch-6"></a>[06 中期训练、SFT 与评估](docs/zh/part2-post-training/ch06_sft_midtraining.md) | <a name="ex-6"></a>[6. 带掩码的 SFT 损失](exercises/06_masked_sft.py) | [测试](tests/test_06_masked_sft.py) · [解答](reference/06_masked_sft.py) |
-|  | <a name="ex-7"></a>[7. SFT 训练步](exercises/07_sft_step.py) | [测试](tests/test_07_sft_step.py) · [解答](reference/07_sft_step.py) |
-|  | <a name="ex-8"></a>[8. Pass@k 与 Maj@k](exercises/08_post_training_metrics.py) | [测试](tests/test_08_post_training_metrics.py) · [解答](reference/08_post_training_metrics.py) |
-| <a name="ch-7"></a>[07 PPO 与 KL 正则化](docs/zh/part2-post-training/ch07_ppo.md) | <a name="ex-9"></a>[9. PPO 裁剪与熵](exercises/09_ppo.py) | [测试](tests/test_09_ppo.py) · [解答](reference/09_ppo.py) |
-|  | <a name="ex-10"></a>[10. KL 估计与逐 token 奖励](exercises/10_kl_estimators.py) | [测试](tests/test_10_kl_estimators.py) · [解答](reference/10_kl_estimators.py) |
-|  | <a name="ex-11"></a>[11. PPO 训练步](exercises/11_ppo_step.py) | [测试](tests/test_11_ppo_step.py) · [解答](reference/11_ppo_step.py) |
-|  | <a name="ex-12"></a>[12. KL 的数值与梯度](exercises/12_kl_gradients.py) | [测试](tests/test_12_kl_gradients.py) · [解答](reference/12_kl_gradients.py) |
-| <a name="ch-8"></a>[08 直接偏好优化（DPO）](docs/zh/part2-post-training/ch08_dpo.md) | <a name="ex-13"></a>[13. DPO 损失](exercises/13_dpo.py) | [测试](tests/test_13_dpo.py) · [解答](reference/13_dpo.py) |
-|  | <a name="ex-14"></a>[14. DPO 训练步](exercises/14_dpo_step.py) | [测试](tests/test_14_dpo_step.py) · [解答](reference/14_dpo_step.py) |
-| <a name="ch-9"></a>[09 GRPO 与组内基线](docs/zh/part2-post-training/ch09_grpo.md) | <a name="ex-15"></a>[15. 组内优势估计](exercises/15_grpo.py) | [测试](tests/test_15_grpo.py) · [解答](reference/15_grpo.py) |
-|  | <a name="ex-16"></a>[16. GRPO 训练步](exercises/16_grpo_step.py) | [测试](tests/test_16_grpo_step.py) · [解答](reference/16_grpo_step.py) |
-|  | <a name="ex-17"></a>[17. RLOO 训练步](exercises/17_rloo_step.py) | [测试](tests/test_17_rloo_step.py) · [解答](reference/17_rloo_step.py) |
-|  | <a name="ex-18"></a>[18. REINFORCE++ 训练步](exercises/18_reinforce_pp_step.py) | [测试](tests/test_18_reinforce_pp_step.py) · [解答](reference/18_reinforce_pp_step.py) |
-|  | <a name="ex-19"></a>[19. 分组采样](exercises/19_group_sampling.py) | [测试](tests/test_19_group_sampling.py) · [解答](reference/19_group_sampling.py) |
-| <a name="ch-10"></a>[10 DAPO 与 Dr. GRPO](docs/zh/part2-post-training/ch10_dapo_drgrpo.md) | <a name="ex-20"></a>[20. RLVR 目标函数变体](exercises/20_rlvr_variants.py) | [测试](tests/test_20_rlvr_variants.py) · [解答](reference/20_rlvr_variants.py) |
-|  | <a name="ex-21"></a>[21. DAPO 训练步](exercises/21_dapo_step.py) | [测试](tests/test_21_dapo_step.py) · [解答](reference/21_dapo_step.py) |
-|  | <a name="ex-22"></a>[22. Dr. GRPO 训练步](exercises/22_dr_grpo_step.py) | [测试](tests/test_22_dr_grpo_step.py) · [解答](reference/22_dr_grpo_step.py) |
-| <a name="ch-11"></a>[11 GSPO 与截断重要性采样](docs/zh/part2-post-training/ch11_gspo.md)<br>另见[练习 20](#ex-20)、[练习 29](#ex-29) | <a name="ex-23"></a>[23. GSPO 训练步](exercises/23_gspo_step.py) | [测试](tests/test_23_gspo_step.py) · [解答](reference/23_gspo_step.py) |
-| <a name="ch-12"></a>[12 CISPO](docs/zh/part2-post-training/ch12_cispo.md)<br>另见[练习 20](#ex-20) | <a name="ex-24"></a>[24. CISPO 训练步](exercises/24_cispo_step.py) | [测试](tests/test_24_cispo_step.py) · [解答](reference/24_cispo_step.py) |
-| <a name="ch-13"></a>[13 On-Policy 蒸馏（OPD）](docs/zh/part2-post-training/ch13_opd.md) | <a name="ex-25"></a>[25. 蒸馏与信用分配](exercises/25_distillation.py) | [测试](tests/test_25_distillation.py) · [解答](reference/25_distillation.py) |
-|  | <a name="ex-26"></a>[26. OPD 训练步](exercises/26_opd_step.py) | [测试](tests/test_26_opd_step.py) · [解答](reference/26_opd_step.py) |
-| <a name="ch-14"></a>[14 多教师蒸馏（MOPD）](docs/zh/part2-post-training/ch14_mopd.md) | 参见[练习 25](#ex-25) | |
-| <a name="ch-15"></a>[15 数据筛选与课程学习](docs/zh/part2-post-training/ch15_data_curriculum.md) | 参见[练习 19](#ex-19) | |
-| <a name="ch-16"></a>[16 奖励设计与验证器](docs/zh/part2-post-training/ch16_rewards_verifiers.md) | <a name="ex-27"></a>[27. 奖励模型与偏差](exercises/27_reward_model.py) | [测试](tests/test_27_reward_model.py) · [解答](reference/27_reward_model.py) |
-|  | <a name="ex-28"></a>[28. 奖励模型训练步](exercises/28_reward_model_step.py) | [测试](tests/test_28_reward_model_step.py) · [解答](reference/28_reward_model_step.py) |
-| <a name="ch-17"></a>[17 Rollout 引擎与异步 RL](docs/zh/part2-post-training/ch17_rl_systems_infra.md) | <a name="ex-29"></a>[29. 截断重要性采样](exercises/29_rollout_correction.py) | [测试](tests/test_29_rollout_correction.py) · [解答](reference/29_rollout_correction.py) |
-|  | <a name="ex-30"></a>[30. 策略滞后与校正](exercises/30_off_policy.py) | [测试](tests/test_30_off_policy.py) · [解答](reference/30_off_policy.py) |
+| 章节 | 核心内容 | PyTorch 练习 | 配套资料 |
+| :--- | :--- | :--- | :--- |
+| <a name="ch-6"></a>[06 中期训练、SFT 与评估](docs/zh/part2-post-training/ch06_sft_midtraining.md) | 因果位移、响应掩码交叉熵、梯度累积与 Pass@k / Maj@k | <a name="ex-6"></a>[6. 带掩码的 SFT 损失](exercises/06_masked_sft.py) | [测试](tests/test_06_masked_sft.py) · [解答](reference/06_masked_sft.py) |
+|  | | <a name="ex-7"></a>[7. SFT 训练步](exercises/07_sft_step.py) | [测试](tests/test_07_sft_step.py) · [解答](reference/07_sft_step.py) |
+|  | | <a name="ex-8"></a>[8. Pass@k 与 Maj@k](exercises/08_post_training_metrics.py) | [测试](tests/test_08_post_training_metrics.py) · [解答](reference/08_post_training_metrics.py) |
+| <a name="ch-7"></a>[07 PPO 与 KL 正则化](docs/zh/part2-post-training/ch07_ppo.md) | 重要性采样、单侧裁剪目标、价值裁剪与 k1/k2/k3 KL 估计器 | <a name="ex-9"></a>[9. PPO 裁剪与熵](exercises/09_ppo.py) | [测试](tests/test_09_ppo.py) · [解答](reference/09_ppo.py) |
+|  | | <a name="ex-10"></a>[10. KL 估计与逐 token 奖励](exercises/10_kl_estimators.py) | [测试](tests/test_10_kl_estimators.py) · [解答](reference/10_kl_estimators.py) |
+|  | | <a name="ex-11"></a>[11. PPO 训练步](exercises/11_ppo_step.py) | [测试](tests/test_11_ppo_step.py) · [解答](reference/11_ppo_step.py) |
+|  | | <a name="ex-12"></a>[12. KL 的数值与梯度](exercises/12_kl_gradients.py) | [测试](tests/test_12_kl_gradients.py) · [解答](reference/12_kl_gradients.py) |
+| <a name="ch-8"></a>[08 直接偏好优化（DPO）](docs/zh/part2-post-training/ch08_dpo.md) | Bradley-Terry 偏好模型、配分函数消去与隐式奖励边际损失 | <a name="ex-13"></a>[13. DPO 损失](exercises/13_dpo.py) | [测试](tests/test_13_dpo.py) · [解答](reference/13_dpo.py) |
+|  | | <a name="ex-14"></a>[14. DPO 训练步](exercises/14_dpo_step.py) | [测试](tests/test_14_dpo_step.py) · [解答](reference/14_dpo_step.py) |
+| <a name="ch-9"></a>[09 GRPO 与组内基线](docs/zh/part2-post-training/ch09_grpo.md) | 组内相对优势、长度偏差、RLOO 留一基线与 REINFORCE++ | <a name="ex-15"></a>[15. 组内优势估计](exercises/15_grpo.py) | [测试](tests/test_15_grpo.py) · [解答](reference/15_grpo.py) |
+|  | | <a name="ex-16"></a>[16. GRPO 训练步](exercises/16_grpo_step.py) | [测试](tests/test_16_grpo_step.py) · [解答](reference/16_grpo_step.py) |
+|  | | <a name="ex-17"></a>[17. RLOO 训练步](exercises/17_rloo_step.py) | [测试](tests/test_17_rloo_step.py) · [解答](reference/17_rloo_step.py) |
+|  | | <a name="ex-18"></a>[18. REINFORCE++ 训练步](exercises/18_reinforce_pp_step.py) | [测试](tests/test_18_reinforce_pp_step.py) · [解答](reference/18_reinforce_pp_step.py) |
+|  | | <a name="ex-19"></a>[19. 分组采样](exercises/19_group_sampling.py) | [测试](tests/test_19_group_sampling.py) · [解答](reference/19_group_sampling.py) |
+| <a name="ch-10"></a>[10 DAPO 与 Dr. GRPO](docs/zh/part2-post-training/ch10_dapo_drgrpo.md) | Clip-Higher 非对称裁剪、token 级归约、动态采样与去长度偏差 | <a name="ex-20"></a>[20. RLVR 目标函数变体](exercises/20_rlvr_variants.py) | [测试](tests/test_20_rlvr_variants.py) · [解答](reference/20_rlvr_variants.py) |
+|  | | <a name="ex-21"></a>[21. DAPO 训练步](exercises/21_dapo_step.py) | [测试](tests/test_21_dapo_step.py) · [解答](reference/21_dapo_step.py) |
+|  | | <a name="ex-22"></a>[22. Dr. GRPO 训练步](exercises/22_dr_grpo_step.py) | [测试](tests/test_22_dr_grpo_step.py) · [解答](reference/22_dr_grpo_step.py) |
+| <a name="ch-11"></a>[11 GSPO 与截断重要性采样](docs/zh/part2-post-training/ch11_gspo.md)<br>另见[练习 20](#ex-20)、[练习 29](#ex-29) | 序列级几何平均概率比、方差抑制与截断重要性权重 | <a name="ex-23"></a>[23. GSPO 训练步](exercises/23_gspo_step.py) | [测试](tests/test_23_gspo_step.py) · [解答](reference/23_gspo_step.py) |
+| <a name="ch-12"></a>[12 CISPO](docs/zh/part2-post-training/ch12_cispo.md)<br>另见[练习 20](#ex-20) | 冻结截断重要性权重，避免越界 token 梯度完全归零 | <a name="ex-24"></a>[24. CISPO 训练步](exercises/24_cispo_step.py) | [测试](tests/test_24_cispo_step.py) · [解答](reference/24_cispo_step.py) |
+| <a name="ch-13"></a>[13 On-Policy 蒸馏（OPD）](docs/zh/part2-post-training/ch13_opd.md) | 学生在线采样前缀、局部反向 KL 信用与序列级蒸馏梯度 | <a name="ex-25"></a>[25. 蒸馏与信用分配](exercises/25_distillation.py) | [测试](tests/test_25_distillation.py) · [解答](reference/25_distillation.py) |
+|  | | <a name="ex-26"></a>[26. OPD 训练步](exercises/26_opd_step.py) | [测试](tests/test_26_opd_step.py) · [解答](reference/26_opd_step.py) |
+| <a name="ch-14"></a>[14 多教师蒸馏（MOPD）](docs/zh/part2-post-training/ch14_mopd.md) | 专家路由、概率混合与对数概率混合的散度差异 | 参见[练习 25](#ex-25) | |
+| <a name="ch-15"></a>[15 数据筛选与课程学习](docs/zh/part2-post-training/ch15_data_curriculum.md) | 混合组概率、全对/全错样本过滤与难度课程调度 | 参见[练习 19](#ex-19) | |
+| <a name="ch-16"></a>[16 奖励设计与验证器](docs/zh/part2-post-training/ch16_rewards_verifiers.md) | 奖励模型训练、Goodhart 过优化与规则验证器误报审计 | <a name="ex-27"></a>[27. 奖励模型与偏差](exercises/27_reward_model.py) | [测试](tests/test_27_reward_model.py) · [解答](reference/27_reward_model.py) |
+|  | | <a name="ex-28"></a>[28. 奖励模型训练步](exercises/28_reward_model_step.py) | [测试](tests/test_28_reward_model_step.py) · [解答](reference/28_reward_model_step.py) |
+| <a name="ch-17"></a>[17 Rollout 引擎与异步 RL](docs/zh/part2-post-training/ch17_rl_systems_infra.md) | 推理—训练引擎数值差异、策略滞后与双重比率校正 | <a name="ex-29"></a>[29. 截断重要性采样](exercises/29_rollout_correction.py) | [测试](tests/test_29_rollout_correction.py) · [解答](reference/29_rollout_correction.py) |
+|  | | <a name="ex-30"></a>[30. 策略滞后与校正](exercises/30_off_policy.py) | [测试](tests/test_30_off_policy.py) · [解答](reference/30_off_policy.py) |
 
 <a name="agentic-rl"></a>
 
 ### III · Agentic RL
 
-| 章节 | PyTorch 练习 | 配套资料 |
-| :--- | :--- | :--- |
-| <a name="ch-18"></a>[18 POMDP 与观测掩码](docs/zh/part3-agentic-rl/ch18_agentic_pomdp.md) | <a name="ex-31"></a>[31. 多轮采样与动作掩码](exercises/31_agentic_rollout.py) | [测试](tests/test_31_agentic_rollout.py) · [解答](reference/31_agentic_rollout.py) |
-| <a name="ch-19"></a>[19 环境与可验证任务](docs/zh/part3-agentic-rl/ch19_agentic_environments.md) | <a name="ex-32"></a>[32. 多轮 REINFORCE](exercises/32_agentic_step.py) | [测试](tests/test_32_agentic_step.py) · [解答](reference/32_agentic_step.py) |
-| <a name="ch-20"></a>[20 自博弈与世界模型](docs/zh/part3-agentic-rl/ch20_agentic_selfplay_worldmodels.md) | 阅读 | |
-| <a name="ch-21"></a>[21 冷启动与错误恢复](docs/zh/part3-agentic-rl/ch21_agentic_coldstart.md) | <a name="ex-33"></a>[33. RFT 与成功轨迹回放](exercises/33_agentic_replay.py) | [测试](tests/test_33_agentic_replay.py) · [解答](reference/33_agentic_replay.py) |
-| <a name="ch-22"></a>[22 多轮策略优化](docs/zh/part3-agentic-rl/ch22_agentic_mt_grpo.md) | <a name="ex-34"></a>[34. 多轮优化目标](exercises/34_agentic_objectives.py) | [测试](tests/test_34_agentic_objectives.py) · [解答](reference/34_agentic_objectives.py) |
-|  | <a name="ex-35"></a>[35. 长度偏差与任务权重](exercises/35_agentic_diagnostics.py) | [测试](tests/test_35_agentic_diagnostics.py) · [解答](reference/35_agentic_diagnostics.py) |
-| <a name="ch-23"></a>[23 步骤级信用分配](docs/zh/part3-agentic-rl/ch23_agentic_tree_gigpo.md) | <a name="ex-36"></a>[36. Tree-GRPO 与 GiGPO](exercises/36_agentic_credit.py) | [测试](tests/test_36_agentic_credit.py) · [解答](reference/36_agentic_credit.py) |
-| <a name="ch-24"></a>[24 轮次级价值估计](docs/zh/part3-agentic-rl/ch24_agentic_vapo_vineppo.md) | <a name="ex-37"></a>[37. 轮次级 GAE 与分支价值](exercises/37_agentic_values.py) | [测试](tests/test_37_agentic_values.py) · [解答](reference/37_agentic_values.py) |
-| <a name="ch-25"></a>[25 稀有成功轨迹回放](docs/zh/part3-agentic-rl/ch25_agentic_replay_hybrid.md) | 参见[练习 33](#ex-33) | |
-| <a name="ch-26"></a>[26 上下文管理与推理时扩展](docs/zh/part3-agentic-rl/ch26_agentic_context_scaling.md) | 阅读 | |
+| 章节 | 核心内容 | PyTorch 练习 | 配套资料 |
+| :--- | :--- | :--- | :--- |
+| <a name="ch-18"></a>[18 POMDP 与观测掩码](docs/zh/part3-agentic-rl/ch18_agentic_pomdp.md) | 隐状态信念更新、轨迹分解与动作/观测 token 掩码 | <a name="ex-31"></a>[31. 多轮采样与动作掩码](exercises/31_agentic_rollout.py) | [测试](tests/test_31_agentic_rollout.py) · [解答](reference/31_agentic_rollout.py) |
+| <a name="ch-19"></a>[19 环境与可验证任务](docs/zh/part3-agentic-rl/ch19_agentic_environments.md) | 沙箱隔离、终止与截断边界、多轮动作片段回报反传 | <a name="ex-32"></a>[32. 多轮 REINFORCE](exercises/32_agentic_step.py) | [测试](tests/test_32_agentic_step.py) · [解答](reference/32_agentic_step.py) |
+| <a name="ch-20"></a>[20 自博弈与世界模型](docs/zh/part3-agentic-rl/ch20_agentic_selfplay_worldmodels.md) | 命题—求解非对称自博弈与 Dyna 风格环境模拟器 | 阅读 | |
+| <a name="ch-21"></a>[21 冷启动与错误恢复](docs/zh/part3-agentic-rl/ch21_agentic_coldstart.md) | 拒绝采样微调（RFT）、错误恢复轨迹筛选与成功回放 | <a name="ex-33"></a>[33. RFT 与成功轨迹回放](exercises/33_agentic_replay.py) | [测试](tests/test_33_agentic_replay.py) · [解答](reference/33_agentic_replay.py) |
+| <a name="ch-22"></a>[22 多轮策略优化](docs/zh/part3-agentic-rl/ch22_agentic_mt_grpo.md) | 环境故障剔除、轮次折扣、按词与按轮任务权重诊断 | <a name="ex-34"></a>[34. 多轮优化目标](exercises/34_agentic_objectives.py) | [测试](tests/test_34_agentic_objectives.py) · [解答](reference/34_agentic_objectives.py) |
+|  | | <a name="ex-35"></a>[35. 长度偏差与任务权重](exercises/35_agentic_diagnostics.py) | [测试](tests/test_35_agentic_diagnostics.py) · [解答](reference/35_agentic_diagnostics.py) |
+| <a name="ch-23"></a>[23 步骤级信用分配](docs/zh/part3-agentic-rl/ch23_agentic_tree_gigpo.md) | 共享前缀树搜索（Tree-GRPO）与锚点状态分组（GiGPO） | <a name="ex-36"></a>[36. Tree-GRPO 与 GiGPO](exercises/36_agentic_credit.py) | [测试](tests/test_36_agentic_credit.py) · [解答](reference/36_agentic_credit.py) |
+| <a name="ch-24"></a>[24 轮次级价值估计](docs/zh/part3-agentic-rl/ch24_agentic_vapo_vineppo.md) | 解耦 $\lambda$ 的轮次级 GAE（VAPO）与蒙特卡洛分支估值（VinePPO） | <a name="ex-37"></a>[37. 轮次级 GAE 与分支价值](exercises/37_agentic_values.py) | [测试](tests/test_37_agentic_values.py) · [解答](reference/37_agentic_values.py) |
+| <a name="ch-25"></a>[25 稀有成功轨迹回放](docs/zh/part3-agentic-rl/ch25_agentic_replay_hybrid.md) | 在线 RL 与离线成功轨迹混合训练、分布偏移与回放比例 | 参见[练习 33](#ex-33) | |
+| <a name="ch-26"></a>[26 上下文管理与推理时扩展](docs/zh/part3-agentic-rl/ch26_agentic_context_scaling.md) | 记忆压缩充分性、深度与广度预算分配及选择器瓶颈 | 阅读 | |
 
 <a name="rsi"></a>
 
 ### IV · 递归自我改进
 
-| 章节 | PyTorch 练习 | 配套资料 |
-| :--- | :--- | :--- |
-| <a name="ch-27"></a>[27 外循环策略迭代](docs/zh/part4-rsi/ch27_rsi_rl_foundations.md) | 参见[练习 38](#ex-38) | |
-| <a name="ch-28"></a>[28 搜索、蒸馏与自我演化](docs/zh/part4-rsi/ch28_rsi_search_distill_evolution.md) | <a name="ex-38"></a>[38. 搜索、验证与蒸馏](exercises/38_search_distill.py) | [测试](tests/test_38_search_distill.py) · [解答](reference/38_search_distill.py) |
-| <a name="ch-29"></a>[29 模型坍塌与独立评估](docs/zh/part4-rsi/ch29_rsi_grounding_limits.md) | 参见[练习 38](#ex-38) | |
+| 章节 | 核心内容 | PyTorch 练习 | 配套资料 |
+| :--- | :--- | :--- | :--- |
+| <a name="ch-27"></a>[27 外循环策略迭代](docs/zh/part4-rsi/ch27_rsi_rl_foundations.md) | 搜索改进算子、蒸馏投影与等算力冻结对照组设计 | 参见[练习 38](#ex-38) | |
+| <a name="ch-28"></a>[28 搜索、蒸馏与自我演化](docs/zh/part4-rsi/ch28_rsi_search_distill_evolution.md) | 验证过滤 SFT 权重、搜索增益上界与迭代蒸馏闭环 | <a name="ex-38"></a>[38. 搜索、验证与蒸馏](exercises/38_search_distill.py) | [测试](tests/test_38_search_distill.py) · [解答](reference/38_search_distill.py) |
+| <a name="ch-29"></a>[29 模型坍塌与独立评估](docs/zh/part4-rsi/ch29_rsi_grounding_limits.md) | 尾部遗忘、代理奖励 Goodhart 漂移与无搜索留出集检验 | 参见[练习 38](#ex-38) | |
 
 <a name="appendix"></a>
 
 ### 附录 A · 理论回顾
 
-| 章节 | PyTorch 练习 | 配套资料 |
-| :--- | :--- | :--- |
-| <a name="ch-a"></a>[目标函数、梯度与 KL](docs/zh/appendix/appendix_a_theoretical_synthesis.md) | 参见[练习 12](#ex-12) | |
+| 章节 | 核心内容 | PyTorch 练习 | 配套资料 |
+| :--- | :--- | :--- | :--- |
+| <a name="ch-a"></a>[目标函数、梯度与 KL](docs/zh/appendix/appendix_a_theoretical_synthesis.md) | 全书目标函数统一梯度框架、KL 估计器数值与梯度对偶 | 参见[练习 12](#ex-12) | |
 
 ## 仓库结构
 
