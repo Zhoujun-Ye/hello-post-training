@@ -55,6 +55,19 @@ class DistillTests(unittest.TestCase):
         self.assertEqual(ids.tolist(), [[0, 0, 0, 0], [1, 0, 0, 0]])
         self.assertEqual(mask.sum(1).tolist(), [1, 2])
 
+    def test_behavior_scores_are_not_replaced_by_replay(self):
+        class Student(torch.nn.Embedding):
+            def prefill(self, ids, mask):
+                return torch.tensor([[100., 0.]]), None
+
+        student = Student(2, 2)
+        student.weight.data.zero_()
+        opt = torch.optim.SGD(student.parameters(), lr=.1)
+        _, _, loss = step(student, student, opt, torch.tensor([[1]]), torch.Generator(),
+                          max_new_tokens=1, use_cache=True, use_rollout_log_probs=True)
+        # Sampling chose EOS with p=1, but both full forwards give p=1/2.
+        torch.testing.assert_close(loss, torch.tensor(2.).log() / 2)
+
     def test_invalid_sampling_options(self):
         model = TinyLM()
         for horizon, temp in ((0, 1.), (2, float("nan"))):
