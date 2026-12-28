@@ -6,20 +6,65 @@
 
 ### 在 CPU 上，从零写出大模型后训练算法
 
-![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB)
+[![GitHub Stars](https://img.shields.io/github/stars/Zhoujun-Ye/hello-post-training?style=flat&color=16796A)](https://github.com/Zhoujun-Ye/hello-post-training/stargazers)
 ![PyTorch 2.7.1](https://img.shields.io/badge/PyTorch-2.7.1-EE4C2C)
-![CPU-Only](https://img.shields.io/badge/CPU--Only-16796A)
-![29 Chapters + Appendix](https://img.shields.io/badge/29_Chapters-%2B_Appendix-365A87)
-![38 Exercises](https://img.shields.io/badge/38_Exercises-16796A)
 ![Bilingual ZH/EN](https://img.shields.io/badge/Bilingual-ZH%2FEN-365A87)
+![29 Chapters + Appendix](https://img.shields.io/badge/29_Chapters-%2B_Appendix-365A87)
+![15 SVG Figures](https://img.shields.io/badge/15_SVG_Figures-365A87)
+![38 Exercises](https://img.shields.io/badge/38_Exercises-16796A)
+![212 CPU Tests](https://img.shields.io/badge/212_CPU_Tests-16796A)
 
-**[5 分钟上手](#run-tests)** · **[在线阅读教程](docs/zh/README.md)** · [课程目录](#curriculum) · [学习路线](#tracks) · [论文与实现](ALGORITHMS.md)
+**[5 分钟上手](#run-tests)** · **[在线阅读](docs/zh/README.md)** · [4 个演示](#demos) · [12 种算法](#algorithms) · [面试与排错](#debug) · [学习路线](#tracks) · [课程目录](#curriculum)
 
 </div>
 
-**从拿到奖励到调用 `backward()`，中间发生了什么？** 跟着一个 token 走完采样、评分和策略更新，用纯 PyTorch 从零实现 PPO、DPO、GRPO，再让模型学会调用工具。会用张量和自动求导就能开始，不需要 GPU，也不用下载模型权重或数据集。
+**同样答对一道题，为什么短回答里每个 token 的梯度是长回答的 8 倍？** [看实测结果](#demos)，再从奖励一路追到 `backward()`。会用张量和自动求导就能开始，不用下载模型权重或数据集。
 
-**29 章双语教程 + 附录 A** · **15 张原创图解** · **38 道可运行练习**，附测试和参考解答 · **4 个 CPU 对比演示**
+## 为什么做 Hello Post-Training？
+
+| 学习方式 | 从公式到梯度 |
+| :--- | :--- |
+| **只看论文与教材** | 公式写清了目标，但 `.detach()` 放在哪？掩码对齐哪个 token？哪个分母决定梯度大小？ |
+| **直接读大型训练框架** | 在 verl、OpenRLHF、TRL 里找约 20 行的算法核心，容易先绕进数万行工程代码、分布式调度和多卡配置。 |
+| **Hello Post-Training** | 用纯 PyTorch 在 CPU 上从零实现。**29 章双语教程**和 **15 张原创 SVG 图解**讲直觉，**38 道练习**配 **212 项测试**，连梯度的精确值也能核对。参考解答本地实测不到 1 秒（仅计测试执行）。 |
+
+<a name="demos"></a>
+
+## 四个让人恍然大悟的对比演示
+
+**演示 02 · 长度和裁剪各改变了什么？** 同一道题，短答（2 个 token）和长答（16 个 token）各有一对一错。先比较两个正确回答的逐 token 梯度，再把长答中两个 token 的概率比分别调到 1.30 和 1.80。以下是实测输出节选：
+
+```bash
+.venv/bin/python examples/02_rlvr_compare.py
+```
+
+```text
+优势与每词梯度 / Advantage and |dL/d log p| at r=1
+Method       A(right)  A(wrong)     Short      Long   Short/Long
+GRPO           +1.000    -1.000    0.12500   0.01562        8.0x
+RLOO           +0.667    -0.667    0.16667   0.16667        1.0x
+Dr. GRPO       +0.500    -0.500    0.00781   0.00781        1.0x
+只有 GRPO 按回答长度取平均。 / Only GRPO here divides by response length.
+
+长正确回答 / Long correct answer   sequence ratio=1.055
+裁剪后每词梯度 / Token gradient magnitude after clipping
+Method          Upper     r=1.30    r=1.80
+PPO/GRPO         1.20    0.00000   0.00000
+DAPO             1.40    0.03611   0.00000
+GSPO (seq)       1.20    0.01648   0.01648
+CISPO            1.40    0.03611   0.03889
+```
+
+**先看分母，再看裁剪对象。** [GRPO](#ch-9) 按各自的回答长度取平均，短答每个 token 的梯度因此放大到长答的 8 倍。看最右列的 `1.80`：[DAPO](#ch-10) 已超过上限，[GSPO](#ch-11) 看的是整句的 `1.055`，[CISPO](#ch-12) 则只截断并冻结权重，梯度仍能沿 `log p` 回传。
+
+[四个演示](examples/README.md)默认使用参考解答，[配置好环境](#run-tests)就能运行。
+
+| 演示 | 核心问题 | 回到原理 |
+| :--- | :--- | :--- |
+| [01 · 基线](examples/01_baseline_variance.py) | 不改变梯度期望，能把方差降到零吗？ | [策略梯度](#ch-3) |
+| [02 · 裁剪](examples/02_rlvr_compare.py) | token 比率达到 1.80，哪些算法还保留梯度？ | [RLVR 变体](#ch-10) |
+| [03 · 工具调用](examples/03_agentic_mask_effect.py) | 把工具返回值也计入损失，会发生什么？ | [动作掩码](#ch-18) |
+| [04 · 蒸馏](examples/04_search_distill_loop.py) | 为什么训练覆盖率越高，留出集 Pass@1 反而越低？ | [验证器审计](#ch-29) |
 
 > **先猜一道题：** 模型回答了两道题，每题答两次。第一题得了 9 分和 9 分，第二题得了 0 分和 2 分。在 GRPO 中，哪个回答的组内优势最大？
 
@@ -89,20 +134,42 @@ POSTTRAINLAB_TARGET=reference bash run-test 1
 
 </details>
 
-### 四个让人恍然大悟的对比演示
+<a name="algorithms"></a>
 
-还没写完练习也能运行。[演示脚本](examples/README.md)默认加载参考实现，先猜结果，再看输出。
+## 一张表看懂 12 大主流后训练算法
 
-```bash
-.venv/bin/python examples/02_rlvr_compare.py
-```
+下表对比本仓库的练习实现。**旧策略**指更新前负责采样的策略，**组**指同一提示下的多条回答。先看谁和谁比，再看损失除以什么。
 
-| 演示 | 运行前先猜 | 回到原理 |
-| :--- | :--- | :--- |
-| [01 · 基线](examples/01_baseline_variance.py) | 不改变梯度期望，能把方差降到零吗？ | [策略梯度](#ch-3) |
-| [02 · 裁剪](examples/02_rlvr_compare.py) | token 比率达到 1.80，哪些算法还保留梯度？ | [RLVR 变体](#ch-10) |
-| [03 · 工具调用](examples/03_agentic_mask_effect.py) | 把工具返回值也计入损失，会发生什么？ | [动作掩码](#ch-18) |
-| [04 · 蒸馏](examples/04_search_distill_loop.py) | 为什么训练覆盖率越高，留出集 Pass@1 反而越低？ | [验证器审计](#ch-29) |
+| 算法 | 需要 Critic？ | Rollout 策略 | 信用分配 / 优势信号 | 裁剪与归一化 | 章节 |
+| :--- | :---: | :--- | :--- | :--- | :---: |
+| **SFT** | 否 | 离线示范 | 目标 token | 不裁剪；有效 token 均值 | [06](#ch-6) |
+| **PPO** | 是 | 旧策略 | Critic + GAE | 逐 token 裁剪；有效 token 均值 | [07](#ch-7) |
+| **DPO** | 否 | 离线偏好对 | 相对参考策略的偏好差 | 不裁剪；句内求和，按对平均 | [08](#ch-8) |
+| **GRPO** | 否 | 旧策略分组 | 组内奖励标准化 | 逐 token 裁剪；逐答平均 | [09](#ch-9) |
+| **RLOO** | 否 | 同策略分组 | 奖励减去其余回答均值 | 不裁剪；句内求和，按回答平均 | [09](#ch-9) |
+| **REINFORCE++** | 否 | 旧策略 | 含 KL 惩罚的未来回报，全局标准化 | 逐 token 裁剪；逐答平均 | [09](#ch-9) |
+| **DAPO** | 否 | 旧策略筛组补采 | 组内标准化修正后的奖励 | 非对称裁剪；保留的 token 均值 | [10](#ch-10) |
+| **Dr. GRPO** | 否 | 旧策略分组 | 只减组均值 | 逐 token 裁剪；除以回答数 × 长度上限 | [10](#ch-10) |
+| **GSPO** | 否 | 旧策略分组 | 组内奖励标准化 | 裁剪整句几何平均比率；回答等权 | [11](#ch-11) |
+| **CISPO** | 否 | 旧策略分组 | 组内优势分给各 token | 权重截顶后冻结；有效 token 均值 | [12](#ch-12) |
+| **OPD** | 否 | 学生在线采样 | 教师与学生在采样时的对数概率差 | 不裁剪；有效 token 均值 | [13](#ch-13) |
+| **Tree-GRPO / GiGPO** | 否 | 树搜索 / 多条轨迹 | 树内与树间 / 整条轨迹与同状态动作 | 分组标准化；本题只算优势 | [23](#ch-23) |
+
+<a name="debug"></a>
+
+## 高频面试与排错速查
+
+<details>
+<summary><b>展开 6 个问题，直接跳到对应章节</b></summary>
+
+1. [GRPO 的长度偏差从哪来？](#ch-10) 把分母换成 DAPO 的有效 token 数或 Dr. GRPO 的固定预算，长短回答的权重怎么变？
+2. [KL 的 k1、k2、k3，数值估得准，梯度就一定对吗？](#ch-7) 固定样本再反传，哪部分梯度会丢失？
+3. [CISPO 为什么超过裁剪上限还有梯度？](#ch-12) 把 `.detach()` 从权重移到 `log p` 会怎样？
+4. [OPD 和离线蒸馏的区别是什么？](#ch-13) 学生走错一步后，教师还能在这个前缀上给反馈吗？
+5. [工具输出为什么要从策略损失中屏蔽，却要保留在注意力里？](#ch-18) 把动作掩码当成注意力掩码，会让下一步看不到什么？
+6. [训练覆盖率上升，留出集 Pass@1 反而下降，是 Goodhart 效应吗？](#ch-29) 如何用独立评测区分真正的进步和对验证器漏洞的利用？
+
+</details>
 
 <a name="tracks"></a>
 
@@ -116,7 +183,7 @@ POSTTRAINLAB_TARGET=reference bash run-test 1
 | **路线 B · RLVR 速通** | 准备面试、想对比损失函数 | [03](#ch-3)、[05](#ch-5)、[07–12](#ch-7) | 12、15、20 | 5–8 小时 |
 | **路线 C · Agentic RL** | 正在做工具调用与多轮交互 | [09](#ch-9)、[18–26](#ch-18) | 31–37 | 8–12 小时 |
 
-给仓库点个 Star，方便下次回来继续学。[教程导读](docs/zh/README.md)给每章都配了一道检查理解的问题。
+[教程导读](docs/zh/README.md)给每章都配了一道检查理解的问题。
 
 <a name="curriculum"></a>
 
@@ -237,4 +304,30 @@ ALGORITHMS.md  论文与实现对照
 
 发现公式、代码或翻译有问题？欢迎[提交 Issue](https://github.com/Zhoujun-Ye/hello-post-training/issues/new)，附上章号或题号、你的预期和实际结果。也欢迎用一个最小测试用例，指出现有实现漏掉的边界情况。
 
-[论文与实现对照](ALGORITHMS.md) · [返回课程目录](#curriculum)
+## 致谢与参考
+
+特别感谢 **[Datawhale `hello-agents`](https://github.com/datawhalechina/hello-agents)**《从零开始构建智能体》的作者和贡献者。Hello Post-Training 的名字和开源教材设计都受到了 Hello-Agents 的启发。我们尤其喜欢它循序渐进的讲法：先看图建立直觉，再从零动手实现，最后回到工程里容易踩的坑。这里也想把这份体验带给你，比如亲手挪一次 `.detach()`，看看哪条梯度消失了。
+
+以下是课程的主要参考资料。[论文与实现对照](ALGORITHMS.md)按题号标出原文公式，以及练习做了哪些简化。
+
+- **强化学习基础** · Sutton & Barto, [*Reinforcement Learning: An Introduction*](https://mitpress.mit.edu/9780262039246/reinforcement-learning/) · [OpenAI Spinning Up](https://github.com/openai/spinningup)
+- **对齐与偏好学习** · [InstructGPT](https://arxiv.org/abs/2203.02155) · [PPO](https://arxiv.org/abs/1707.06347) · [DPO](https://arxiv.org/abs/2305.18290)
+- **组内比较与裁剪** · [DeepSeekMath (GRPO)](https://arxiv.org/abs/2402.03300) · [DAPO](https://arxiv.org/abs/2503.14476) · [GSPO](https://arxiv.org/abs/2507.18071) · [MiniMax-M1 (CISPO)](https://arxiv.org/abs/2506.13585)
+- **智能体与信用分配** · [ReAct](https://arxiv.org/abs/2210.03629) · [Tree-GRPO](https://arxiv.org/abs/2509.21240) · [GiGPO](https://arxiv.org/abs/2505.10978)
+
+<details>
+<summary><b>引用 Hello Post-Training（BibTeX）</b></summary>
+
+```bibtex
+@misc{ye2026helloposttraining,
+  author       = {Ye, ZhouJun},
+  title        = {{Hello Post-Training}},
+  year         = {2026},
+  howpublished = {GitHub repository},
+  url          = {https://github.com/Zhoujun-Ye/hello-post-training}
+}
+```
+
+</details>
+
+**如果这份教程帮到了你，欢迎点个 Star 支持！** · [返回课程目录](#curriculum)

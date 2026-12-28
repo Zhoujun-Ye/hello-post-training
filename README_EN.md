@@ -6,22 +6,67 @@
 
 ### Build LLM post-training algorithms from scratch on a CPU
 
-![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB)
+[![GitHub Stars](https://img.shields.io/github/stars/Zhoujun-Ye/hello-post-training?style=flat&color=16796A)](https://github.com/Zhoujun-Ye/hello-post-training/stargazers)
 ![PyTorch 2.7.1](https://img.shields.io/badge/PyTorch-2.7.1-EE4C2C)
-![CPU-Only](https://img.shields.io/badge/CPU--Only-16796A)
-![29 Chapters + Appendix](https://img.shields.io/badge/29_Chapters-%2B_Appendix-365A87)
-![38 Exercises](https://img.shields.io/badge/38_Exercises-16796A)
 ![Bilingual ZH/EN](https://img.shields.io/badge/Bilingual-ZH%2FEN-365A87)
+![29 Chapters + Appendix](https://img.shields.io/badge/29_Chapters-%2B_Appendix-365A87)
+![15 SVG Figures](https://img.shields.io/badge/15_SVG_Figures-365A87)
+![38 Exercises](https://img.shields.io/badge/38_Exercises-16796A)
+![212 CPU Tests](https://img.shields.io/badge/212_CPU_Tests-16796A)
 
-**[Quick start](#run-tests)** · **[Read online](docs/en/README.md)** · [Curriculum](#curriculum) · [Study tracks](#tracks) · [Papers and code](ALGORITHMS.md)
+**[Quick start](#run-tests)** · **[Read online](docs/en/README.md)** · [4 demos](#demos) · [12 algorithms](#algorithms) · [Interview & debugging](#debug) · [Study tracks](#tracks) · [Curriculum](#curriculum)
 
 </div>
 
-**What happens between a reward and `backward()`?** Follow one token from a sampled answer to a policy update. Implement PPO, DPO, GRPO and tool-using agents in plain PyTorch, then check your gradients against tiny, reproducible tests. No GPU required. No model weights or datasets to download.
+**Two correct answers. Why does each token in the shorter one get 8× the gradient?** [See the numbers](#demos), then trace the reward all the way to `backward()`. All you need is a working knowledge of tensors and autograd. No model weights or datasets to download.
 
-**29 bilingual chapters + Appendix A** · **15 original diagrams** · **38 runnable exercises** with tests and solutions · **4 CPU demos**
+## Why Hello Post-Training?
 
-> **Try a question first.** Two answers to one prompt both score 9. Two answers to another prompt score 0 and 2. Which of the four answers has the highest GRPO group advantage?
+| Starting point | From equation to gradient |
+| :--- | :--- |
+| **Papers & Textbooks** | The objective is clear. But where does `.detach()` go? Which token does the mask cover? Which denominator scales the gradient? |
+| **Production Frameworks** | In verl, OpenRLHF or TRL, finding the 20 lines that implement an update can mean navigating tens of thousands of lines of code, distributed orchestration and multi-GPU setup. |
+| **Hello Post-Training** | Build from scratch in plain PyTorch on CPU. **29 bilingual chapters** and **15 original SVG figures** build intuition. **38 exercises** and **212 tests** check your work down to exact gradients. The reference suite took under a second locally (test execution only). |
+
+<a name="demos"></a>
+
+## Four “Aha!” CPU Demos
+
+**Demo 02 · What changes with length? What changes with clipping?** One prompt gets a right and a wrong answer at each length (2 and 16 tokens). Compare per-token gradients for the two correct answers, then set two token ratios in the longer one to 1.30 and 1.80. Here’s an excerpt from the run:
+
+```bash
+.venv/bin/python examples/02_rlvr_compare.py
+```
+
+```text
+优势与每词梯度 / Advantage and |dL/d log p| at r=1
+Method       A(right)  A(wrong)     Short      Long   Short/Long
+GRPO           +1.000    -1.000    0.12500   0.01562        8.0x
+RLOO           +0.667    -0.667    0.16667   0.16667        1.0x
+Dr. GRPO       +0.500    -0.500    0.00781   0.00781        1.0x
+只有 GRPO 按回答长度取平均。 / Only GRPO here divides by response length.
+
+长正确回答 / Long correct answer   sequence ratio=1.055
+裁剪后每词梯度 / Token gradient magnitude after clipping
+Method          Upper     r=1.30    r=1.80
+PPO/GRPO         1.20    0.00000   0.00000
+DAPO             1.40    0.03611   0.00000
+GSPO (seq)       1.20    0.01648   0.01648
+CISPO            1.40    0.03611   0.03889
+```
+
+**Read the denominator first, then the clipping rule.** [GRPO](#ch-9) averages over each answer’s length, giving the shorter answer 8× the gradient per token. Now read the `1.80` column. [DAPO](#ch-10) hits its cap, [GSPO](#ch-11) sees a sequence ratio of just `1.055`, and [CISPO](#ch-12) caps and detaches the weight while gradients still flow through `log p`.
+
+[All four demos](examples/README.md) use the reference solutions by default. Run them right after [setup](#run-tests).
+
+| Demo | Key question | Where to look |
+| :--- | :--- | :--- |
+| [01 · Baselines](examples/01_baseline_variance.py) | Can variance vanish without changing the expected gradient? | [Policy gradients](#ch-3) |
+| [02 · Clipping](examples/02_rlvr_compare.py) | Which methods keep a gradient at a token ratio of 1.80? | [RLVR variants](#ch-10) |
+| [03 · Tool use](examples/03_agentic_mask_effect.py) | What changes when a tool’s output enters the loss? | [Action masks](#ch-18) |
+| [04 · Distillation](examples/04_search_distill_loop.py) | Why does higher training coverage coincide with lower held-out Pass@1? | [Verifier audit](#ch-29) |
+
+> **Try it yourself.** Two answers to one prompt both score 9. Two answers to another prompt score 0 and 2. Which of the four answers has the highest GRPO group advantage?
 
 <details>
 <summary><b>Reveal the answer from exercise 15</b></summary>
@@ -89,20 +134,42 @@ Omit the number to run all tests. For example, `POSTTRAINLAB_TARGET=reference ba
 
 </details>
 
-### Four “aha!” demos
+<a name="algorithms"></a>
 
-Try the [CPU demos](examples/README.md) before solving any exercises. They use the reference implementations by default.
+## 12 Post-Training Algorithms at a Glance
 
-```bash
-.venv/bin/python examples/02_rlvr_compare.py
-```
+These are the exercise implementations. **Old** means the policy that sampled before the update. A **group** contains answers to one prompt. Compare who gets credit, then check the denominator.
 
-| Demo | Predict before running | Where to look |
-| :--- | :--- | :--- |
-| [01 · Baselines](examples/01_baseline_variance.py) | Can variance vanish without changing the expected gradient? | [Policy gradients](#ch-3) |
-| [02 · Clipping](examples/02_rlvr_compare.py) | Which methods keep a gradient at a token ratio of 1.80? | [RLVR variants](#ch-10) |
-| [03 · Tool use](examples/03_agentic_mask_effect.py) | What changes when a tool’s output enters the loss? | [Action masks](#ch-18) |
-| [04 · Distillation](examples/04_search_distill_loop.py) | Why does higher training coverage coincide with lower held-out Pass@1? | [Verifier audit](#ch-29) |
+| Algorithm | Critic needed? | Rollout policy | Credit / advantage signal | Clipping & normalization | Ch. |
+| :--- | :---: | :--- | :--- | :--- | :---: |
+| **SFT** | No | Offline demos | Target tokens | No clip; mean over valid tokens | [06](#ch-6) |
+| **PPO** | Yes | Old policy | Critic + GAE | Token clip; valid-token mean | [07](#ch-7) |
+| **DPO** | No | Offline pairs | Preference margin vs. reference | No clip; sum per answer, mean over pairs | [08](#ch-8) |
+| **GRPO** | No | Old, grouped | Group reward z-score | Token clip; mean per answer | [09](#ch-9) |
+| **RLOO** | No | On-policy groups | Reward minus mean of peers | No clip; sum per answer, then average | [09](#ch-9) |
+| **REINFORCE++** | No | Old policy | Globally whitened KL-shaped returns | Token clip; mean per answer | [09](#ch-9) |
+| **DAPO** | No | Old, filter and refill | Group z-score of shaped rewards | Asymmetric clip; mean over retained tokens | [10](#ch-10) |
+| **Dr. GRPO** | No | Old, grouped | Subtract group mean only | Token clip; divide by answer count × length cap | [10](#ch-10) |
+| **GSPO** | No | Old, grouped | Group reward z-score | Clip geometric mean ratio; equal answer weights | [11](#ch-11) |
+| **CISPO** | No | Old, grouped | Group advantage per token | Cap and detach weight; valid-token mean | [12](#ch-12) |
+| **OPD** | No | Student policy | Teacher vs. student log-prob gap at sampling | No clip; valid-token mean | [13](#ch-13) |
+| **Tree-GRPO / GiGPO** | No | Trees / trajectories | Within and across trees / episode and same-state actions | Group z-scores; credit only in this exercise | [23](#ch-23) |
+
+<a name="debug"></a>
+
+## Interview & Debugging Quick-Jump
+
+<details>
+<summary><b>Six questions with links to the relevant chapters</b></summary>
+
+1. [Where does GRPO’s length bias come from?](#ch-10) What happens to short and long answers when DAPO counts retained tokens or Dr. GRPO uses a fixed budget?
+2. [Can k1, k2 or k3 get the KL value right but the gradient wrong?](#ch-7) What disappears when you backpropagate through fixed samples?
+3. [Why does CISPO still have a gradient above the cap?](#ch-12) What breaks if you move `.detach()` from the weight to `log p`?
+4. [How does OPD differ from offline distillation?](#ch-13) Can the teacher give feedback on the prefix the student actually reached after a mistake?
+5. [Why mask tool observations out of the policy loss but keep them in attention?](#ch-18) What would the next action miss if you reused the action mask for attention?
+6. [Training coverage rises, but held-out Pass@1 falls. Is this Goodhart’s law?](#ch-29) How can an independent evaluation distinguish learning from exploiting the verifier?
+
+</details>
 
 <a name="tracks"></a>
 
@@ -116,7 +183,7 @@ Try the [CPU demos](examples/README.md) before solving any exercises. They use t
 | **B · RLVR** | Interview prep or comparing losses | [03](#ch-3), [05](#ch-5), [07–12](#ch-7) | 12, 15, 20 | 5–8 h |
 | **C · Agentic RL** | Building agents that use tools | [09](#ch-9), [18–26](#ch-18) | 31–37 | 8–12 h |
 
-Star the repo to find it again for your next study session. The [tutorial guide](docs/en/README.md) pairs every chapter with a checkpoint question.
+The [tutorial guide](docs/en/README.md) pairs every chapter with a checkpoint question.
 
 <a name="curriculum"></a>
 
@@ -237,4 +304,30 @@ ALGORITHMS.md  Papers and implementation notes
 
 Found a mistake in a derivation, implementation or translation? [Open an issue](https://github.com/Zhoujun-Ye/hello-post-training/issues/new) with the chapter or exercise number, what you expected and what you observed. A small test that exposes a missing edge case is especially helpful.
 
-[Papers and implementation notes](ALGORITHMS.md) · [Back to curriculum](#curriculum)
+## References & Acknowledgments
+
+Our warm thanks to the authors and contributors of **[Datawhale `hello-agents`](https://github.com/datawhalechina/hello-agents)** (《从零开始构建智能体》). Hello-Agents inspired both the name of Hello Post-Training and its design as an open-source textbook. We especially love the way each lesson builds on the last: develop intuition with a diagram, implement the idea from scratch, then explore the engineering pitfalls. Here, that might mean moving a single `.detach()` and watching which gradient disappears.
+
+See [Papers and implementation notes](ALGORITHMS.md) for the equations behind each exercise and the simplifications we made.
+
+- **RL foundations** · Sutton & Barto, [*Reinforcement Learning: An Introduction*](https://mitpress.mit.edu/9780262039246/reinforcement-learning/) · [OpenAI Spinning Up](https://github.com/openai/spinningup)
+- **Alignment and preferences** · [InstructGPT](https://arxiv.org/abs/2203.02155) · [PPO](https://arxiv.org/abs/1707.06347) · [DPO](https://arxiv.org/abs/2305.18290)
+- **Group comparisons and clipping** · [DeepSeekMath (GRPO)](https://arxiv.org/abs/2402.03300) · [DAPO](https://arxiv.org/abs/2503.14476) · [GSPO](https://arxiv.org/abs/2507.18071) · [MiniMax-M1 (CISPO)](https://arxiv.org/abs/2506.13585)
+- **Agents and credit assignment** · [ReAct](https://arxiv.org/abs/2210.03629) · [Tree-GRPO](https://arxiv.org/abs/2509.21240) · [GiGPO](https://arxiv.org/abs/2505.10978)
+
+<details>
+<summary><b>Cite Hello Post-Training (BibTeX)</b></summary>
+
+```bibtex
+@misc{ye2026helloposttraining,
+  author       = {Ye, ZhouJun},
+  title        = {{Hello Post-Training}},
+  year         = {2026},
+  howpublished = {GitHub repository},
+  url          = {https://github.com/Zhoujun-Ye/hello-post-training}
+}
+```
+
+</details>
+
+**If this tutorial helped you, a Star helps the next learner find it. Thank you!** · [Back to curriculum](#curriculum)

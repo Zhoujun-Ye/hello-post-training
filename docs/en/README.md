@@ -119,4 +119,6 @@ Use the same two logits to check three objectives. Compare values first, then gr
 
 **Reading a new loss?** Label the sampling policy, circle the valid positions, write down the denominator and mark each frozen term. If two losses agree, compare gradients before concluding that the updates match.
 
+**Acknowledgments & further reading** · Thank you to the team behind [Datawhale `hello-agents`](https://github.com/datawhalechina/hello-agents) (《从零开始构建智能体》) for inspiring this tutorial. Pair it with Chapter 18: build a tool-calling loop, then mark which tokens should contribute to the policy loss.
+
 [Run the four demos](../../examples/README.md) · [Papers and code](../../ALGORITHMS.md) · [Back to the roadmap](#roadmap)

@@ -119,4 +119,6 @@
 
 **遇到新损失函数时**，先标出采样策略，圈出有效位置，写下归约分母，再标出所有冻结项。即使损失值一致，也要比过梯度再判断更新是否相同。
 
+**致谢与延伸阅读** · 感谢 [Datawhale `hello-agents`](https://github.com/datawhalechina/hello-agents)《从零开始构建智能体》对本教程的启发。读到第 18 章时，不妨亲手搭一个工具调用循环，再回来标出哪些 token 应该参与训练。
+
 [运行四个演示](../../examples/README.md) · [论文与代码](../../ALGORITHMS.md) · [回到全景图](#roadmap)
