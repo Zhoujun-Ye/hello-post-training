@@ -25,10 +25,10 @@ flowchart TD
 
 令 $\mathcal{T}^+(x)=\lbrace\tau:R(\tau)=1\rbrace$，$p=P_{\theta_{\mathrm{old}}}(\mathcal{T}^+(x)\mid x)$。若每条成功路径都要经过一个采样概率为零的动作，则 $p=0$。此时所有回报和中心化优势都为零，采样得到的结果奖励梯度也为零。独立尝试 $G$ 次时：
 
-$$
+```math
 P(\text{no pass})=(1-p)^G,\qquad
 P(\text{mixed})=1-(1-p)^G-p^G.
-$$
+```
 
 即使 $p=0.01$，八次尝试也有约 92% 的概率全败。$1/G$ 只是估算采样难度的尺度，并非硬阈值。另一个极端是把唯一的成功脚本背到次次照做，在确定性任务上同样失去对照。
 
@@ -38,32 +38,32 @@ $$
 
 第一次偏离后，余下决策可能全错。到第 $k$ 步，曾经偏离的概率至多为 $k\varepsilon$。把有界的逐步额外代价相加，得到熟悉的最坏情况量级，而不是说终局失败概率二次增长：
 
-$$
+```math
 \sum_{k=1}^T k\varepsilon=\frac{\varepsilon T(T+1)}{2}=O(\varepsilon T^2).
-$$
+```
 
 ### 拒绝采样微调（RFT）
 
-让基础策略或教师在真实沙箱采样，保留通过验证的轨迹。只要 $p_{\mathrm{base}}(x)>0$，得到的就是条件分布：
+让基础策略或教师在真实沙箱采样，保留通过验证的轨迹。只要 $p_{\mathrm{base}}(x)\gt 0$，得到的就是条件分布：
 
-$$
+```math
 q^{\star}(\tau\mid x)=
 \frac{P_{\pi_{\mathrm{base}}}(\tau\mid x)\thinspace\mathbf{1}[R(\tau)=1]}
 {p_{\mathrm{base}}(x)}.
-$$
+```
 
 固定这个目标分布，用第 18 章的轨迹分解展开前向 KL：
 
-$$
+```math
 D_{\mathrm{KL}}(q^{\star} \parallel P_\theta)
 =\mathbb{E}_ {q^{\star}}\left[\log q^{\star}-\sum_k\log P_{\mathcal{E}}(o_k\mid h_k,a_k)
 -\sum_k\log\pi_\theta(a_k\mid h_k)\right].
-$$
+```
 
-$$
+```math
 D_{\mathrm{KL}}(q^{\star} \parallel P_\theta)=C-
-\mathbb{E}_ {q^{\star}}\left[\sum_t m_t\log\pi_\theta(z_t\mid z_{<t})\right].
-$$
+\mathbb{E}_ {q^{\star}}\left[\sum_t m_t\log\pi_\theta(z_t\mid z_{\lt t})\right].
+```
 
 前两项不随学生变化，合入 $C$。可训练部分就是带掩码的负对数似然（NLL）。若目标路径概率为正，学生却给零概率，前向 KL 就是无穷大。因此它鼓励覆盖多种成功方式，却没法凭空补出样本中从未有过的恢复路径。
 
@@ -71,10 +71,10 @@ $$
 
 另一种获得真实错误现场的办法是让学生行动，请更强的教师给已采样的动作 token 打分。将稠密的反向 KL 信号代入掩码梯度：
 
-$$
-\hat{A}_ {t}^{\mathrm{OPD}}=\log\pi_{\mathrm{teach}}(z_t\mid z_{<t})
--\log\pi_{\theta_{\mathrm{old}}}(z_t\mid z_{<t}).
-$$
+```math
+\hat{A}_ {t}^{\mathrm{OPD}}=\log\pi_{\mathrm{teach}}(z_t\mid z_{\lt t})
+-\log\pi_{\theta_{\mathrm{old}}}(z_t\mid z_{\lt t}).
+```
 
 若教师看到了更长的日志或不同的工具定义，这两项就在比较不同的决策。必须让双方在完全相同的前缀上评价同一 token，包括失败现场。
 
@@ -90,14 +90,16 @@ $$
 
 [33_agentic_replay.py](../../../exercises/33_agentic_replay.py) · [测试](../../../tests/test_33_agentic_replay.py) · [参考实现](../../../reference/33_agentic_replay.py)
 
-在 `rft_loss` 中，把已验证且 $N_i=\sum_t m_{i,t}>0$ 的行放入集合 $I$。练习特意**先在轨迹内平均**再对行平均，不同于精确 KL 里的求和。长度 2 和 8 的路径若平均 NLL 分别为 1 和 3，结果是 2，而非合并 token 后的 2.6。
+在 `rft_loss` 中，把已验证且 $N_i=\sum_t m_{i,t}\gt 0$ 的行放入集合 $I$。练习特意**先在轨迹内平均**再对行平均，不同于精确 KL 里的求和。长度 2 和 8 的路径若平均 NLL 分别为 1 和 3，结果是 2，而非合并 token 后的 2.6。
 
-$$
+```math
 L_{\mathrm{RFT}}=-\frac{1}{|I|}\sum_{i\in I}\frac{1}{N_i}\sum_t m_{i,t}\log p_{i,t},
 \qquad L=L_{\mathrm{online}}+wL_{\mathrm{RFT}}.
-$$
+```
 
 若 $I$ 为空，返回可求导的零。`hybrid_replay_loss` 保持传入的在线损失不变，再加上加权回放 NLL。两条分支都要接收梯度，历史成功样本不能混入当前在线组。
+
+33c `replay_update` 在入池前检查验证结果和动作掩码，只保存去填充后的成功轨迹。工具报错后成功恢复的样本仍保留完整上下文。
 
 ```bash
 bash run-test 33

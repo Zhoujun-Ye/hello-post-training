@@ -22,40 +22,40 @@ policy           .15 / .025 = 6      6 / 2 = 3         3 / (1+3) = .75
 
 ### 第一步：把奖励写回策略
 
-固定 $x$，简记 $q=\pi_{\mathrm{ref}}(\cdot\mid x)$。在 $q$ 的支持集内优化，设 $\beta>0$，奖励有限且配分函数有限。定义
+固定 $x$，简记 $q=\pi_{\mathrm{ref}}(\cdot\mid x)$。在 $q$ 的支持集内优化，设 $\beta\gt 0$，奖励有限且配分函数有限。定义
 
-$$
+```math
 Z(x)=\sum_y q(y)e^{r(x,y)/\beta},\qquad
 \pi^{\star}(y\mid x)=\frac{q(y)e^{r(x,y)/\beta}}{Z(x)}.
-$$
+```
 
 这自然归一化。为什么它是唯一最优解？把奖励移进对数，再用 $Z(x)\pi^{\star}$ 替换分母：
 
-$$
+```math
 \mathbb{E}_ {\pi}[r]-\beta D_{\mathrm{KL}}(\pi \parallel q)
 =-\beta\mathbb{E}_ {\pi}\log\frac{\pi(y)}{q(y)e^{r(x,y)/\beta}}
 =\beta\log Z(x)-\beta D_{\mathrm{KL}}(\pi \parallel \pi^{\star}).
-$$
+```
 
-在 $\pi>0$ 处应用 $-\log u\ge 1-u$，取 $u=\pi^{\star}/\pi$，可知散度至少为 $1-\sum_{y:\pi(y)>0}\pi^{\star}(y)\ge0$。等号要求两分布一致。于是对每个问题都得到唯一的 Gibbs 策略；反解却有一个只依赖问题的偏移：
+在 $\pi\gt 0$ 处应用 $-\log u\ge 1-u$，取 $u=\pi^{\star}/\pi$，可知散度至少为 $1-\sum_{y:\pi(y)\gt 0}\pi^{\star}(y)\ge0$。等号要求两分布一致。于是对每个问题都得到唯一的 Gibbs 策略；反解却有一个只依赖问题的偏移：
 
-$$
+```math
 r(x,y)=\beta\log\frac{\pi^{\star}(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}+\beta\log Z(x).
-$$
+```
 
 ### 第二步：为什么不用遍历所有回答？
 
 Bradley-Terry 模型设 $P(y_w\succ y_l\mid x)=\sigma(r_w-r_l)$，其中 $\sigma(z)=1/(1+e^{-z})$。两份回答的 $x$ 相同，偏移相减正好消失。用 $\pi_\theta$ 参数化候选最优策略，定义
 
-$$
-u_\theta(y)=\sum_{t=1}^{|y|}\log\frac{\pi_\theta(y_t\mid x,y_{<t})}{\pi_{\mathrm{ref}}(y_t\mid x,y_{<t})},
+```math
+u_\theta(y)=\sum_{t=1}^{|y|}\log\frac{\pi_\theta(y_t\mid x,y_{\lt t})}{\pi_{\mathrm{ref}}(y_t\mid x,y_{\lt t})},
 \qquad \Delta_\theta=\beta(u_\theta(y_w)-u_\theta(y_l)).
-$$
+```
 
-$$
+```math
 \mathcal{L}_ {\mathrm{DPO}}=-\mathbb{E}_ {(x,y_w,y_l)\sim\mathcal{D}_ {\mathrm{pref}}}
 [\log\sigma(\Delta_\theta)].
-$$
+```
 
 这里求和而不是平均，因为自回归序列概率是连乘。换成平均会让长度不同的两条回答按不同尺度参与比较。
 
@@ -63,10 +63,10 @@ $$
 
 由 $\sigma'=\sigma(1-\sigma)$ 得 $(-\log\sigma(z))'=-\sigma(-z)$。离线数据和参考不求导，记 $g_y=\nabla_\theta\log\pi_\theta(y\mid x)$，于是
 
-$$
+```math
 \nabla_\theta\mathcal{L}_ {\mathrm{DPO}}
 =-\beta\mathbb{E}[\sigma(-\Delta_\theta)(g_{y_w}-g_{y_l})].
-$$
+```
 
 相对参考排得更差时，权重大于一半；优势很大时权重趋零。示例中的权重从 0.5 变成 0.25。只对胜者做 SFT 既没有败者梯度，也不知道这对样本是否已经很容易。
 
@@ -100,6 +100,8 @@ zero_grad(); backward(loss); step()
   `dpo_loss`
 - [14_dpo_step.py](../../../exercises/14_dpo_step.py) · [测试](../../../tests/test_14_dpo_step.py) · [参考实现](../../../reference/14_dpo_step.py)
   `dpo_step`
+
+14 可用 `cache_reference_scores` 预计算 `[B,2]` 的回答对数概率和。把对应行作为 `ref_scores` 传入 `dpo_step`，此时可传 `reference=None`。数据打乱时缓存也要同步打乱；更换参考权重、分词或计分掩码后必须重算。
 
 在仓库根目录测试自己的实现：
 

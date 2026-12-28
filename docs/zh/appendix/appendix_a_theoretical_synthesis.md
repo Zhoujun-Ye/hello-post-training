@@ -53,30 +53,30 @@ flowchart LR
 
 固定奖励和环境动力学，用 $\nabla P_\theta=P_\theta\nabla\log P_\theta$ 对轨迹概率求导。对数导数中只有策略因子有贡献。令历史 $h_{i,t}$ 包含观察，记 $g_{i,t}=\nabla_\theta\log\pi_\theta(z_{i,t}\mid h_{i,t})$。采样 Actor 的上升方向为
 
-$$
+```math
 \hat{g}(\theta)=\sum_{i=1}^G\sum_{t=1}^{|z_i|}
 m_{i,t}\thinspace w_{i,t}(\theta)\thinspace\hat{A}_ {i,t}\thinspace g_{i,t}.
-$$
+```
 
 这**已经是梯度**，不含评论家损失、独立正则项和全词表蒸馏。助手动作取 $m=1$，提示与工具输出取零。屏蔽的是分数函数项，不是上下文。要用梯度下降局部复现此方向，可以写 $-\sum m\thinspace\mathrm{sg}[w\hat{A}]\log\pi_\theta$，其中 $\mathrm{sg}$ 表示 Stop-Gradient。不要在推导 PPO 梯度前就把原目标中的活比率截断梯度。
 
 **信用分配。** 固定状态时 $\mathbb{E}_\pi g=\nabla\sum_a\pi(a)=0$，所以减去与当前动作无关的基线不改变期望，但差基线可能增大方差。GAE 使用
 
-$$
+```math
 \delta_t=R_t+\gamma V_\phi(s_{t+1})-V_\phi(s_t),\qquad
 \hat{A}_ {t}=\sum_{j\ge0}(\gamma\lambda)^j\delta_{t+j}.
-$$
+```
 
 当 $\lambda=1$ 且真实终止时自举值为零，中间价值项相消，剩下回报减基线。较小的 $\lambda$ 会留下中间估值误差。独立同题采样时，恒有 $D_i=\frac{G-1}{G}(R_i-\bar{R}_{-i})$。固定 $G$，包含自身的中心化相对留一法只引入常数收缩；再除以组标准差就引入了**依赖样本**的缩放。
 
 ### B. Importance Ratio 与裁剪门
 
-$$
+```math
 r_{i,t}=\frac{\pi_\theta(z_{i,t}\mid h_{i,t})}{\pi_{\mathrm{old}}(z_{i,t}\mid h_{i,t})},\qquad
 s_i=\exp\left(\frac{1}{L_i}\sum_t m_{i,t}\log r_{i,t}\right).
-$$
+```
 
-固定 $A$，设边界 $l=1-\epsilon_{\mathrm{low}},h=1+\epsilon_{\mathrm{high}}$，最大化 $\min(rA,\mathrm{clip}(r,l,h)A)$。因 $\nabla r=rg$，除折点外梯度为 $rC(r)Ag$。仅在 $(A>0,r>h)$ 或 $(A<0,r<l)$ 时关门。
+固定 $A$，设边界 $l=1-\epsilon_{\mathrm{low}},h=1+\epsilon_{\mathrm{high}}$，最大化 $\min(rA,\mathrm{clip}(r,l,h)A)$。因 $\nabla r=rg$，除折点外梯度为 $rC(r)Ag$。仅在 $(A\gt 0,r\gt h)$ 或 $(A\lt 0,r\lt l)$ 时关门。
 
 | $r=1.4$，边界 $[0.8,1.2]$ | PPO 归约前系数 | CISPO 归约前系数 |
 |---|---|---|
@@ -101,26 +101,26 @@ GSPO 中 $\nabla s_i=(s_i/L_i)\sum_t m_{i,t}g_{i,t}$ 解释了长度因子。两
 
 **推导前两行。** $F=\sum q\log q-\sum q\log p$ 的第一项是常数。对 $B=\sum p d$ 使用乘积法则：
 
-$$
+```math
 \nabla F=-\sum_y q(y)g(y),\qquad
 \nabla B=\sum_y p(y)d(y)g(y)+\sum_y p(y)g(y)=\mathbb{E}_p[dg].
-$$
+```
 
 前向 KL 惩罚漏掉目标质量（SFT、RFT）；反向 KL 惩罚在目标概率极低处放置质量（RLHF 正则、OPD）。容量不受限时两者都在 $p=q$ 取最小。覆盖模式和追逐模式描述的是受约束时的倾向，并非 Pass@k 保证。
 
 **最后一行为什么换了方向？** 由 $\log u\le u-1$ 得 $k_3\ge0$。由 $\mathbb{E}_p u=\sum q=1$ 得期望值为 $B$。但 $\nabla u=-ug$ 且 $\nabla d=g$，所以
 
-$$
+```math
 \nabla\sum_y\mathrm{sg}[p(y)]k_3(y)
 =\mathbb{E}_p[(1-u)g]=\mathbb{E}_p g-\mathbb{E}_q g=\nabla F.
-$$
+```
 
 去掉 detach，缺失的分数函数项 $\mathbb{E}_p[k_3 g]$ 就会回来，恢复 $\nabla B$。另一条路是把 $\log q-\log p$ 放进冻结奖励，把上升代理目标取负用于最小化：
 
-$$
+```math
 L_{\mathrm{reward}}=-\sum_y\mathrm{sg}[p(y)]\mathrm{sg}[-d(y)]\log p(y),
 \qquad \nabla L_{\mathrm{reward}}=\mathbb{E}_p[dg]=\nabla B.
-$$
+```
 
 它的标量不必等于 $B$。取 $p=(0.8,0.2)$、$q=(0.5,0.5)$，第一个 logit 的前向梯度为 $p_1-q_1=0.3$，反向梯度为 $0.8\cdot0.2\log4\approx0.222$。固定样本直接加 $k_3$ 得前者，奖励塑形得后者。
 
@@ -148,7 +148,7 @@ POSTTRAINLAB_TARGET=reference bash run-test 12
 
 在 `reward_kl_surrogate` 中同时冻结采样权重与奖励，仅最后的对数概率保留梯度。用新计算图和 `torch.autograd.grad` 核对三组等式：$k_3$ 值对反向、$k_3$ 梯度对前向、奖励损失梯度对反向。记得用不同的分布；分布相等时所有梯度都为零，错误实现也可能看似正确。
 
-1. 当 $r=0.6$、$A>0$、边界为 $[0.8,1.2]$ 时，为什么 PPO 仍更新这个 token？CISPO 用多大权重？
+1. 当 $r=0.6$、$A\gt 0$、边界为 $[0.8,1.2]$ 时，为什么 PPO 仍更新这个 token？CISPO 用多大权重？
 2. 为什么每次扰动都重算采样权重的有限差分会与 detach 后的 $k_3$ 自动微分不一致？扰动时应固定哪些数值？
 
 ## 6. 延伸阅读与导航

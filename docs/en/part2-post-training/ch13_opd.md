@@ -25,16 +25,16 @@ Both models agree on the first action, yet the student struggles downstream. A l
 
 ### Two Expectations
 
-Fix a prompt $x$. Write $p=\pi_\theta$ for the student, $q$ for the teacher and $h_t=(x,y_{<t})$. The factorization $p(y\mid x)=\prod_t p(y_t\mid h_t)$ holds for both models. Hence:
+Fix a prompt $x$. Write $p=\pi_\theta$ for the student, $q$ for the teacher and $h_t=(x,y_{\lt t})$. The factorization $p(y\mid x)=\prod_t p(y_t\mid h_t)$ holds for both models. Hence:
 
-$$
+```math
 D_{\mathrm{KL}}(q \parallel p)=C_q-\mathbb{E}_{y\sim q}\sum_t\log p(y_t\mid h_t),
-$$
+```
 
-$$
+```math
 J=-D_{\mathrm{KL}}(p \parallel q)=\mathbb{E}_{y\sim p}\sum_t r_t,\qquad
 r_t=\log q(y_t\mid h_t)-\log p(y_t\mid h_t).
-$$
+```
 
 The first constant is independent of the student, so minimizing the first expression gives SFT on teacher samples. Forward KL favors coverage: missing a positive-mass teacher answer can cost arbitrarily much. Maximizing negative reverse KL instead penalizes student mass on answers the teacher nearly rules out. A limited student can focus on a subset of modes. Average over the prompt pool last.
 
@@ -42,30 +42,30 @@ The first constant is independent of the student, so minimizing the first expres
 
 Write $S_t=\nabla_\theta\log p(y_t\mid h_t)$. Apply the product rule to $\sum_y p(y)\log(q(y)/p(y))$. With a frozen teacher the internal derivative cancels in expectation:
 
-$$
+```math
 -\sum_y p(y)\nabla_\theta\log p(y)
 =-\nabla_\theta\sum_y p(y)=0.
-$$
+```
 
-What remains differentiates the sampling distribution. Substituting $\nabla_\theta p(y)=p(y)\sum_t S_t$ gives $\sum_{t,u}\mathbb{E}[S_t r_u]$. For $u<t$, conditioning on the prefix fixes $r_u$, continuations sum to one, and
+What remains differentiates the sampling distribution. Substituting $\nabla_\theta p(y)=p(y)\sum_t S_t$ gives $\sum_{t,u}\mathbb{E}[S_t r_u]$. For $u\lt t$, conditioning on the prefix fixes $r_u$, continuations sum to one, and
 
-$$
+```math
 \mathbb{E}[S_t\mid h_t]=\sum_v\nabla_\theta p(v\mid h_t)=0.
-$$
+```
 
 Thus only past terms disappear. The current action changes future prefixes:
 
-$$
+```math
 \nabla_\theta J=\mathbb{E}_ {y\sim p}\left[\sum_t S_t\sum_{u=t}^{|y|}r_u\right].
-$$
+```
 
 Instead freeze the old student's prefix distribution $d_{\mathrm{old}}$ and maximize only next-token negative KL. The same normalization proof now runs over one vocabulary:
 
-$$
+```math
 \nabla_\theta\mathbb{E}_ {h_t\sim d_{\mathrm{old}}}
 [-D_{\mathrm{KL}}(p(\cdot\mid h_t) \parallel q(\cdot\mid h_t))]
 =\mathbb{E}_ {h_t\sim d_{\mathrm{old}},\thinspace y_t\sim p}[S_t r_t].
-$$
+```
 
 PPO can freeze prefixes yet retain future effects through exact advantages. Here the credit itself is immediate. Summing the vocabulary removes conditional sampling noise; refreshing rollouts changes coverage. Neither restores future credit.
 
@@ -79,7 +79,7 @@ credit = local  or  centered_outcome[:, None] + weight * local
 maximize masked PPO, DAPO or CISPO gain with this credit
 ```
 
-Outcome-only GRPO shares one advantage across a completion. OPD pinpoints disagreement. For context self-distillation, freeze a student copy and give only that teacher a solution or error trace $c$. It scores $\log q(y_t\mid x,c,y_{<t})$ while the student keeps its ordinary inputs.
+Outcome-only GRPO shares one advantage across a completion. OPD pinpoints disagreement. For context self-distillation, freeze a student copy and give only that teacher a solution or error trace $c$. It scores $\log q(y_t\mid x,c,y_{\lt t})$ while the student keeps its ordinary inputs.
 
 ## 4. Pitfalls & Practical Insights
 
@@ -97,9 +97,11 @@ Outcome-only GRPO shares one advantage across a completion. OPD pinpoints disagr
 Exercise 25 uses a `[B,T]` mask. Only actions contribute to losses or credit.
 
 - `opd_reverse_kl`: align `[B,T,V]` logits and freeze the teacher. With `ids`, average `exp(s - s.detach()) * (s - t).detach()` over valid positions. Without ids, compute $\sum_v p_v(\log p_v-\log q_v)$ exactly per prefix before averaging.
-- `opd_token_advantages` returns teacher minus old student. `opd_sequence_advantages` sums backward, zeroing observations without resetting the trace. `mopd_token_advantages` selects a teacher per row for local gaps. `hybrid_advantages` broadcasts already centered `[B]` outcomes and adds weighted local credit. All four return detached `[B,T]` with non-actions zero.
-- `opd_step` implements one local update independently of exercise 25. Require T at least 1 and finite positive temperature. Sample without gradients via `torch.multinomial` on every row every step with the supplied generator. Keep EOS 0 and mask later draws. Replay prompt plus response in one differentiable pass, using `P-1+t` for zero-based token t. Score identical prefixes under teacher `no_grad`. Divide only student logits by temperature, both for sampling and replay.
-- Use FP32 probabilities, scores and loss. Freeze `A = t - s.detach()` and minimize the valid-token mean of `-exp(s - s.detach()) * A`. Clear gradients before backward, step once, and return detached `(ids, mask, loss)` with two `[B,T]` tensors and the pre-step scalar.
+- `opd_token_advantages` returns teacher minus old student. `opd_sequence_advantages` sums backward, zeroing observations without resetting the trace. `mopd_token_advantages` groups rows by teacher before scoring and restores row order for local gaps. `hybrid_advantages` broadcasts already centered `[B]` outcomes and adds weighted local credit. All four return detached `[B,T]` with non-actions zero.
+- `opd_step` implements one local update independently of exercise 25. Require T at least 1 and finite positive temperature. Sample without gradients via `torch.multinomial` with the supplied generator. At each step, run the model and sample only unfinished rows in original order. Stop when none remain. Keep the first EOS 0 and pad to `T` with zeros and a false mask. Replay prompt plus response in one differentiable pass, using `P-1+t` for zero-based token t. Score identical prefixes under teacher `no_grad`. Divide only student logits by temperature, both for sampling and replay.
+- Use FP32 probabilities, scores and loss. By default, freeze `A = t - s.detach()` and minimize the valid-token mean of `-exp(s - s.detach()) * A`. Clear gradients before backward, step once, and return detached `(ids, mask, loss)` with two `[B,T]` tensors and the pre-step scalar.
+
+26 supports left padding and cached decoding. With `use_rollout_log_probs=True`, use actual sampled log-probs as `old` rather than the default `s.detach()`. Use `A=t-old` and `exp(s-old)` in both cases. They agree only when sampling and replay distributions match.
 
 ```bash
 POSTTRAINLAB_TARGET=exercises bash run-test 25

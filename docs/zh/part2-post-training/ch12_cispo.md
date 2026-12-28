@@ -22,39 +22,39 @@ CISPO : detach(1.2) * 3 * log p -> live log p  -> slope 3.6
 
 ### 从乘积法则看 Stop-Gradient
 
-令 $h_{it}=(x_i,y_{i,<t})$，$\ell_{it}=\log\pi_\theta(y_{it}\mid h_{it})$。旧策略和优势固定。省略下标，取 $a=1-\epsilon_{\mathrm{low}}$、$b=1+\epsilon_{\mathrm{high}}$：
+令 $h_{it}=(x_i,y_{i,\lt t})$，$\ell_{it}=\log\pi_\theta(y_{it}\mid h_{it})$。旧策略和优势固定。省略下标，取 $a=1-\epsilon_{\mathrm{low}}$、$b=1+\epsilon_{\mathrm{high}}$：
 
-$$
+```math
 r=e^{\ell-\ell_{\mathrm{old}}},\qquad w=\min(b,\max(a,r)),\qquad
 J_{\mathrm{PPO}}=\min(rA,wA).
-$$
+```
 
 PPO 在未饱和分支利用 $\nabla_\theta r=r\nabla_\theta\ell$。CISPO 改用下面的目标。$m$ 标记有效动作，$\mathrm{sg}$ 前向原样返回，反向导数为零。
 
-$$
+```math
 J_{\mathrm{CISPO}}=\mathbb{E}\left[
 \frac{\sum_{i,t}m_{it}\mathrm{sg}(w_{it})A_i\ell_{it}}
 {\sum_{i,t}m_{it}}\right].
-$$
+```
 
-$$
+```math
 \nabla_\theta J_{it}
 =A_i\ell_{it}\underbrace{\nabla_\theta\mathrm{sg}(w_{it})}_ {0}
 +w_{it}A_i\nabla_\theta\ell_{it}.
-$$
+```
 
 同一组边界下，下表给出乘在 $A\nabla_\theta\ell$ 前的系数（边界取区间内约定）。
 
 | $A$ | $r$ | PPO-Clip | CISPO |
 |---|---|---|---|
-| $>0$ | $r<a$ | $r$ | $a$ |
-| $>0$ | $a\le r\le b$ | $r$ | $r$ |
-| $>0$ | $r>b$ | 0 | $b$ |
-| $<0$ | $r<a$ | 0 | $a$ |
-| $<0$ | $a\le r\le b$ | $r$ | $r$ |
-| $<0$ | $r>b$ | $r$ | $b$ |
+| $\gt 0$ | $r\lt a$ | $r$ | $a$ |
+| $\gt 0$ | $a\le r\le b$ | $r$ | $r$ |
+| $\gt 0$ | $r\gt b$ | 0 | $b$ |
+| $\lt 0$ | $r\lt a$ | 0 | $a$ |
+| $\lt 0$ | $a\le r\le b$ | $r$ | $r$ |
+| $\lt 0$ | $r\gt b$ | $r$ | $b$ |
 
-若 $a>0$，非零优势不会因裁剪而失去梯度通路。MiniMax-M1 和练习只设上界，即 $a=0$，很小的比率不会被抬高。
+若 $a\gt 0$，非零优势不会因裁剪而失去梯度通路。MiniMax-M1 和练习只设上界，即 $a=0$，很小的比率不会被抬高。
 
 ### 一次采样，多次更新
 
@@ -85,9 +85,11 @@ repeat epochs:
 - 主练习 [24_cispo_step.py](../../../exercises/24_cispo_step.py) · [测试](../../../tests/test_24_cispo_step.py) · [参考实现](../../../reference/24_cispo_step.py)
 - 回顾 [20_rlvr_variants.py](../../../exercises/20_rlvr_variants.py) · [测试](../../../tests/test_20_rlvr_variants.py) · [参考实现](../../../reference/20_rlvr_variants.py)
 
-- `cispo_step`：独立实现。按提示顺序每行重复 G 次，每步所有行都用指定 generator 调用 `torch.multinomial`。保留 EOS 0，屏蔽后续抽样。只验证一次，非有限分数须在更新前报错。
-- G 至少为 2，生成长度和轮数为正，温度有限且为正。采样和重放都用相同温度，概率、分数、损失用 FP32。每轮一次完整前缀前向，位置 `P-1+t` 预测第 t 个回答 token（从 0 计）。返回脱图字典：`ids`, `mask`, `old_log_probs`, `advantages` 为 `[B,G,T]`，除 ids 外无效位清零；`losses` 记录各轮更新前的值。
+- `cispo_step`：独立实现。按提示顺序每行重复 G 次，用指定 generator 调用 `torch.multinomial`。每步按原顺序仅对未结束行前向并抽样，全部结束即停。保留首个 EOS 0，其后补零至 `T`，填充位置的 mask 为假。只验证一次，非有限分数须在更新前报错。
+- G 至少为 2，生成长度和轮数为正，温度有限且为正。采样和重放都用相同温度，概率、分数、损失用 FP32。每个 micro-batch 一次完整前缀前向，位置 `P-1+t` 预测第 t 个回答 token（从 0 计）。返回脱图字典：`ids`, `mask`, `old_log_probs`, `advantages` 为 `[B,G,T]`，无效位清零；`losses` 记录各轮加权损失。
 - 练习 20 的 `cispo_loss` 接收 `[N,T]` 的逐 token 输入，仅 `new` 求导。对照 `informative_groups`, `dapo_loss`, `dr_grpo_loss`, `gspo_loss`, `overlong_penalty`，分别找出筛选、归一化和长度惩罚发生在哪里。
+
+24 支持左填充与缓存生成。每个 micro-batch 独立重放，截断权重脱图，显式对数概率保留梯度。分母为整个 mini-batch 的有效词元数。
 
 ```bash
 POSTTRAINLAB_TARGET=exercises bash run-test 24
@@ -97,7 +99,7 @@ POSTTRAINLAB_TARGET=exercises bash run-test 20
 **自测**
 
 1. 为什么只测第一轮斜率可能漏掉裁剪错误？
-2. 当 $A<0,r=0.1$ 时，正下界和仅设上界的版本有何差别？
+2. 当 $A\lt 0,r=0.1$ 时，正下界和仅设上界的版本有何差别？
 
 ## 6. 延伸阅读与导航
 

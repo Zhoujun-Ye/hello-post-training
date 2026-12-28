@@ -49,3 +49,23 @@ class UpdateTests(unittest.TestCase):
             return torch.stack(scores).view(-1, 2) @ torch.tensor([1., -1.])
         gap = .8 * (margin(13) - margin(71))
         torch.testing.assert_close(loss, torch.nn.functional.softplus(-gap).mean())
+
+    def test_cached_pairs_skip_reference_and_match_live_gradient(self):
+        topic = load("14_dpo_step")
+        ids = torch.tensor([[[1, 2, 0], [1, 0, 2]]])
+        mask = torch.tensor([[[False, True, True], [False, True, False]]])
+        ref = TinyLM(seed=15)
+        cached = topic.cache_reference_scores(ref, ids, mask)
+        self.assertFalse(cached.requires_grad)
+        self.assertEqual(cached.shape, (1, 2))
+        self.assertEqual(len(ref.calls), 1)
+        self.assertFalse(ref.calls[0][0])
+        results = []
+        for scores in (None, cached.requires_grad_()):
+            actor = TinyLM()
+            opt = torch.optim.SGD(actor.parameters(), lr=.2)
+            loss = step(actor, ref, opt, ids, mask, ref_scores=scores)
+            results.append((loss, actor.head.weight.grad))
+        self.assertEqual(len(ref.calls), 2)
+        self.assertIsNone(cached.grad)
+        torch.testing.assert_close(*results)

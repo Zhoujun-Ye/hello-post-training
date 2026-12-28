@@ -56,8 +56,8 @@ def search_distill_round(policy: nn.Module, optimizer: Optimizer, features: Tens
         Evaluate first and clear stale gradients. Draw k answers per training prompt via
         torch.multinomial with replacement=True and the supplied generator. Use only train
         verifier decisions. Run search and both evaluations under no_grad.
-        若有通过样本，固定候选，带梯度重算训练分数，用 verified_loss 模仿并更新一次。最后再评估。
-        If any draw passes, recompute train logits with gradients, imitate the fixed candidates
+        先筛出至少一次通过的题，仅对这些题带梯度重算分数，用 verified_loss 更新一次。最后再评估。
+        Before the gradient forward, select only solved prompts. Imitate their fixed candidates
         via verified_loss and step once. Evaluate the same policy again.
 
     参数与形状 / Args & Shapes:
@@ -83,3 +83,17 @@ def search_distill_round(policy: nn.Module, optimizer: Optimizer, features: Tens
         For exact Pass@1, average the probability mass on true answers across held-out prompts.
     """
     raise NotImplementedError("TODO 38b: search gain vs weight transfer")
+
+
+def sequence_distill_round(actor, optimizer, prompts, verify, generator, *, k, max_new_tokens,
+                           attention_mask=None, use_cache=False):
+    """自回归搜索和筛选式 SFT。 / Autoregressive search followed by verified SFT.
+    按练习 04 的生成规则对每题采 k 条，温度 1，EOS 0 有效。仅重放通过验证的回答。
+    Use 04 generation (optional left padding/cache), prompts [B,P], positive k and T=max_new_tokens.
+    Call verify(ids, mask) once under no_grad for bool [B,k]. Replay accepted sequences only.
+    Mean response-token NLL per draw, then mean over passes per prompt, then over solved prompts.
+    Keep duplicates. Skip gradient forward and step on no passes; loss then scalar zero.
+    返回脱图字典 / Detached dict ids and mask [B,k,T], accepted [B,k], scalar loss and coverage.
+    训练批不含留出题。 / Use training prompts only; evaluate held-out prompts separately.
+    """
+    raise NotImplementedError("TODO 38c: sequence_distill_round")

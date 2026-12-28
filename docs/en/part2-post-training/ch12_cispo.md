@@ -22,39 +22,39 @@ Flip the advantage to −3. PPO picks the more negative value, −6, and its slo
 
 ### Follow the Product Rule Through Stop-Gradient
 
-Let $h_{it}=(x_i,y_{i,<t})$ and $\ell_{it}=\log\pi_\theta(y_{it}\mid h_{it})$. Freeze the old policy and advantages. Suppressing indices, set $a=1-\epsilon_{\mathrm{low}}$ and $b=1+\epsilon_{\mathrm{high}}$:
+Let $h_{it}=(x_i,y_{i,\lt t})$ and $\ell_{it}=\log\pi_\theta(y_{it}\mid h_{it})$. Freeze the old policy and advantages. Suppressing indices, set $a=1-\epsilon_{\mathrm{low}}$ and $b=1+\epsilon_{\mathrm{high}}$:
 
-$$
+```math
 r=e^{\ell-\ell_{\mathrm{old}}},\qquad w=\min(b,\max(a,r)),\qquad
 J_{\mathrm{PPO}}=\min(rA,wA).
-$$
+```
 
 PPO uses $\nabla_\theta r=r\nabla_\theta\ell$ on its live branch. CISPO uses the objective below instead. The mask $m$ selects actions; $\mathrm{sg}$ returns its input unchanged but has zero backward derivative.
 
-$$
+```math
 J_{\mathrm{CISPO}}=\mathbb{E}\left[
 \frac{\sum_{i,t}m_{it}\mathrm{sg}(w_{it})A_i\ell_{it}}
 {\sum_{i,t}m_{it}}\right].
-$$
+```
 
-$$
+```math
 \nabla_\theta J_{it}
 =A_i\ell_{it}\underbrace{\nabla_\theta\mathrm{sg}(w_{it})}_ {0}
 +w_{it}A_i\nabla_\theta\ell_{it}.
-$$
+```
 
 With matched bounds, these are the multipliers of $A\nabla_\theta\ell$ (using the interior convention at equality).
 
 | $A$ | $r$ | PPO-Clip | CISPO |
 |---|---|---|---|
-| $>0$ | $r<a$ | $r$ | $a$ |
-| $>0$ | $a\le r\le b$ | $r$ | $r$ |
-| $>0$ | $r>b$ | 0 | $b$ |
-| $<0$ | $r<a$ | 0 | $a$ |
-| $<0$ | $a\le r\le b$ | $r$ | $r$ |
-| $<0$ | $r>b$ | $r$ | $b$ |
+| $\gt 0$ | $r\lt a$ | $r$ | $a$ |
+| $\gt 0$ | $a\le r\le b$ | $r$ | $r$ |
+| $\gt 0$ | $r\gt b$ | 0 | $b$ |
+| $\lt 0$ | $r\lt a$ | 0 | $a$ |
+| $\lt 0$ | $a\le r\le b$ | $r$ | $r$ |
+| $\lt 0$ | $r\gt b$ | $r$ | $b$ |
 
-With $a>0$, clipping never cuts the gradient path for a nonzero advantage. MiniMax-M1 and the exercises use only an upper cap, equivalent to $a=0$, so tiny ratios stay tiny.
+With $a\gt 0$, clipping never cuts the gradient path for a nonzero advantage. MiniMax-M1 and the exercises use only an upper cap, equivalent to $a=0$, so tiny ratios stay tiny.
 
 ### Sample Once, Update Several Times
 
@@ -85,9 +85,11 @@ repeat epochs:
 - Primary [24_cispo_step.py](../../../exercises/24_cispo_step.py) · [Tests](../../../tests/test_24_cispo_step.py) · [Reference](../../../reference/24_cispo_step.py)
 - Revisit [20_rlvr_variants.py](../../../exercises/20_rlvr_variants.py) · [Tests](../../../tests/test_20_rlvr_variants.py) · [Reference](../../../reference/20_rlvr_variants.py)
 
-- `cispo_step`: work independently. Repeat each prompt G times in prompt-major order. Draw every row every step with `torch.multinomial` and the supplied generator. Keep EOS 0, mask later draws. Verify once and reject nonfinite scores before updating.
-- Require G at least 2, positive length and epochs, and finite positive temperature. Match temperature in sampling and replay; use FP32 for probabilities, scores and losses. Replay full prefixes once per epoch, reading zero-based token t at `P-1+t`. Return a detached dictionary: `ids`, `mask`, `old_log_probs`, `advantages` are `[B,G,T]` with masked entries zero except ids; `losses` records each pre-step value.
+- `cispo_step`: work independently. Repeat each prompt G times in prompt-major order. Sample with `torch.multinomial` and the supplied generator. At each step, run the model and sample only unfinished rows in original order. Stop when none remain. Keep the first EOS 0 and pad to `T` with zeros and a false mask. Verify once and reject nonfinite scores before updating.
+- Require G at least 2, positive length and epochs, and finite positive temperature. Match temperature in sampling and replay; use FP32 for probabilities, scores and losses. Replay full prefixes once per micro-batch, reading zero-based token t at `P-1+t`. Return a detached dictionary: `ids`, `mask`, `old_log_probs`, `advantages` are `[B,G,T]` with masked entries zero; `losses` records weighted losses by epoch.
 - Exercise 20's `cispo_loss` takes `[N,T]` token inputs; only `new` gets gradients. Compare `informative_groups`, `dapo_loss`, `dr_grpo_loss`, `gspo_loss` and `overlong_penalty` to locate filtering, normalization and length penalties.
+
+24 supports left padding and cached generation. Replay each micro-batch separately. Detach the clipped weights but keep explicit log-probs differentiable. Divide by valid tokens in the entire mini-batch.
 
 ```bash
 POSTTRAINLAB_TARGET=exercises bash run-test 24
@@ -97,7 +99,7 @@ POSTTRAINLAB_TARGET=exercises bash run-test 20
 **Self-check**
 
 1. Why might a first-epoch slope test miss a clipping bug?
-2. For $A<0,r=0.1$, how would a floor of 0.8 differ from an upper cap alone?
+2. For $A\lt 0,r=0.1$, how would a floor of 0.8 differ from an upper cap alone?
 
 ## 6. Further Reading & Navigation
 

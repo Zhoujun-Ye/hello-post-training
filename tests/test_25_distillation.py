@@ -30,12 +30,26 @@ class DistillationTests(unittest.TestCase):
         torch.testing.assert_close(student.grad, expected)
         self.assertIsNone(teacher.grad)
 
-    def test_multiteacher_routing_and_action_mask(self):
-        old = torch.tensor([[-2., -2.], [-2., -2.]], requires_grad=True)
-        teachers = torch.tensor([[[-2., -2.], [-1., -10.]], [[-4., -1.], [-2., -2.]]], requires_grad=True)
-        mask = torch.tensor([[True, False], [True, True]])
-        out = topic.mopd_token_advantages(old, teachers, torch.tensor([1, 0]), mask)
-        torch.testing.assert_close(out, torch.tensor([[1., 0.], [-2., 1.]]))
+    def test_route_before_scoring_and_restore_row_order(self):
+        ids = torch.tensor([[9, 1, 3], [9, 1, 3], [7, 4, 2]])
+        old = torch.tensor([[-2., torch.nan], [-2., -3.], [-3., -5.]], requires_grad=True)
+        mask = torch.tensor([[True, False], [True, True], [True, True]])
+        calls = {}
+
+        def scorer(d):
+            def score(batch):
+                self.assertFalse(torch.is_grad_enabled())
+                self.assertNotIn(d, calls)
+                calls[d] = batch.tolist()
+                return -batch[:, 1:].float() - d
+            return score
+
+        teachers = [scorer(d) for d in range(3)]
+        out = topic.mopd_token_advantages(old, ids, teachers, torch.tensor([2, 0, 2]), mask)
+        self.assertEqual(set(calls), {0, 2})
+        self.assertEqual(calls[0], ids[[1]].tolist())
+        self.assertCountEqual(calls[2], ids[[0, 2]].tolist())
+        torch.testing.assert_close(out, torch.tensor([[-1., 0.], [1., 0.], [-3., 1.]]))
         self.assertFalse(out.requires_grad)
 
     def test_sampled_opd_gap_is_local_and_frozen(self):

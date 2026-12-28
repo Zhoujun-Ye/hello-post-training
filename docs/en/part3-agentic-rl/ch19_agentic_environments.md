@@ -31,10 +31,10 @@ OS and tools | GUI, API, SQL | Database, DOM or file diff | Recover without side
 
 ### Five contracts
 
-$$
+```math
 \mathcal{I}=(x,s_0^{\mathrm{env}},\mathcal{T}_ {\mathcal{E}},
 \mathcal{O}_{\mathcal{E}},V),\qquad V(s_T^{\mathrm{env}},\tau)\in\lbrace0,1\rbrace.
-$$
+```
 
 The instruction and snapshot fix the starting problem. The transition kernel describes what changes; the observation kernel describes what is revealed. They need not coincide: a database write can succeed even if the reply times out.
 
@@ -44,32 +44,32 @@ The instruction and snapshot fix the starting problem. The transition kernel des
 4. Return enough diagnostics to distinguish recoverable errors.
 5. Give tools information absent from the prompt that can change the best action. A query that just echoes the prompt teaches little about when to investigate.
 
-$$
+```math
 \mathcal{T}_{\mathcal{E}}((s')^{\mathrm{ver}}=s^{\mathrm{ver}}\mid s,a)=1
 \qquad \forall a\in\mathcal{A}.
-$$
+```
 
 ### What noisy grading does to the gradient
 
 Assume error rates depend only on true binary success $R^{\star}$: a false negative with probability $\alpha$, a false positive with probability $\beta$. Conditioning on the trajectory gives two cases in one line:
 
-$$
+```math
 q=\mathbb{E}[\tilde{R}\mid\tau]=(1-\alpha)R^{\star}+\beta(1-R^{\star})
 =(1-\alpha-\beta)R^{\star}+\beta.
-$$
+```
 
 For $S=\nabla_\theta\log P_\theta(\tau\mid x)$, the score has mean zero because $\sum_\tau\nabla_\theta P_\theta(\tau\mid x)=\nabla_\theta 1$. Average over grader randomness first:
 
-$$
+```math
 \mathbb{E}[\tilde{R} S]=\mathbb{E}[qS]
 =(1-\alpha-\beta)\nabla_\theta J^{\star}+\beta\mathbb{E}[S]
 =(1-\alpha-\beta)\nabla_\theta J^{\star}.
-$$
+```
 
-$$
+```math
 \mathrm{Var}(\tilde{R}\mid\tau)=q(1-q)
 =\alpha(1-\alpha)R^{\star}+\beta(1-\beta)(1-R^{\star}).
-$$
+```
 
 At $\alpha=0.2,\beta=0.1$, a true pass-rate improvement from 0.4 to 0.6 appears as 0.38 to 0.52. The gap shrinks to 70% while individual grades still fluctuate. At $\alpha+\beta=1$ the signal disappears; above one the direction reverses.
 
@@ -77,10 +77,10 @@ At $\alpha=0.2,\beta=0.1$, a true pass-rate improvement from 0.4 to 0.6 appears 
 
 For a historical patch run both suites on both snapshots. The new tests must expose the bug (`FAIL_TO_PASS`); existing regressions must stay green (`PASS_TO_PASS`). A test already green before the fix cannot demonstrate the repair.
 
-$$
+```math
 (V_{\mathrm{new}}(s_{\mathrm{pre}}),V_{\mathrm{new}}(s_{\mathrm{post}}))=(0,1),
 \quad (V_{\mathrm{reg}}(s_{\mathrm{pre}}),V_{\mathrm{reg}}(s_{\mathrm{post}}))=(1,1).
-$$
+```
 
 For reverse synthesis, start with a unique research answer and remove each evidence hop in turn to test for shortcuts. Or introduce a semantic bug into passing code and write the issue from its trace. For open tasks check both required changes and untouched regions; for prose tie each rubric item to evidence.
 
@@ -100,12 +100,14 @@ For reverse synthesis, start with a unique research answer and remove each evide
 
 For $K$ actions use zero tail value even at truncation. Teacher-force once with gradients: in `[o0,a1,o1,a2,o2]`, logits at 0 and 2 predict targets at 1 and 3. Use float32 for probabilities, scores and loss.
 
-$$
+```math
 G_{K+1}=0,\quad G_k=r_k+\gamma G_{k+1},\qquad
 L=-\sum_{k=1}^K G_k\log\pi_\theta(a_k\mid h_k).
-$$
+```
 
 Clear gradients before backward, step once and return detached history `[1,2K+1]`, returns `[K]` and scalar pre-step loss. Do not import other exercises.
+
+Pass the collector from 31c to 32b `agentic_batch_step`. EOS ends an action; the environment ends the episode. Bootstrap truncated histories after the final observation, never terminals. Discount once per turn, share returns across its action tokens, and train only on actions.
 
 ```bash
 bash run-test 32

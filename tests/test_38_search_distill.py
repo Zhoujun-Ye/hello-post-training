@@ -8,6 +8,22 @@ topic = load("38_search_distill")
 
 
 class SearchDistillTests(unittest.TestCase):
+    def test_only_solved_prompts_enter_gradient_forward(self):
+        features = torch.tensor([[1.], [2.], [3.]])
+        train = torch.tensor([True, False, True])
+        verifier = torch.tensor([[False, False], [True, True], [True, True]])
+        batches = []
+        def record(_, inputs):
+            if torch.is_grad_enabled():
+                batches.append(inputs[0].clone())
+        self.policy.register_forward_pre_hook(record)
+        result = topic.search_distill_round(self.policy, self.opt, features, verifier, ~verifier,
+                                            train, ~train, 4, torch.Generator().manual_seed(42))
+        self.assertEqual(len(batches), 1)
+        torch.testing.assert_close(batches[0], features[2:])
+        self.assertEqual(result["coverage"].item(), .5)
+        self.assertEqual(result["accepted"].tolist(), [[False]*4, [True]*4])
+
     def test_prompt_balanced_imitation(self):
         logits = torch.zeros(3, 2, requires_grad=True)
         ids = torch.tensor([[0, 0, 1], [1, 0, 0], [1, 1, 1]])
@@ -68,3 +84,36 @@ class SearchDistillTests(unittest.TestCase):
         modes.clear()
         self.run_round(torch.zeros_like(self.truth), ~self.train)
         self.assertEqual(modes, [False, False, False])
+
+    def test_sequence_search_filters_before_causal_imitation(self):
+        actor = torch.nn.Embedding(3, 3)
+        actor.weight.data.zero_()
+        opt = torch.optim.SGD(actor.parameters(), lr=.1)
+        calls = []
+
+        def record(_, inputs):
+            if torch.is_grad_enabled():
+                calls.append(inputs[0].clone())
+
+        actor.register_forward_pre_hook(record)
+        flags = torch.tensor([[True, True], [False, False], [False, True]])
+
+        def run():
+            return topic.sequence_distill_round(actor, opt, torch.tensor([[1], [0], [2]]),
+                                                lambda *_: flags, torch.Generator().manual_seed(42),
+                                                k=2, max_new_tokens=4)
+
+        result = run()
+        self.assertEqual(calls[0][:, 0].tolist(), [1, 1, 2])
+        self.assertAlmostEqual(result["coverage"].item(), 2/3, places=6)
+        torch.testing.assert_close(result["loss"], torch.tensor(3.).log())
+        weight = torch.zeros_like(actor.weight, requires_grad=True)
+        expected = 0.
+        for row, draw in flags.nonzero().tolist():
+            seq = result["ids"][row, draw][result["mask"][row, draw]]
+            prefix = torch.cat((torch.tensor([1 if row == 0 else 2]), seq[:-1]))
+            expected -= weight.log_softmax(1)[prefix, seq].mean() / (2 * flags[row].sum())
+        torch.testing.assert_close(actor.weight.grad, torch.autograd.grad(expected, weight)[0])
+        flags.zero_()
+        self.assertEqual(run()["loss"].item(), 0.)
+        self.assertEqual(len(calls), 1)

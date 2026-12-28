@@ -2,13 +2,13 @@ import unittest
 
 import torch
 
-from _rollout_checks import RolloutChecks
+from _rollout_checks import MultiEpochChecks
 from _target import load
 
 step = load("16_grpo_step").grpo_step
 
 
-class UpdateTests(RolloutChecks, unittest.TestCase):
+class UpdateTests(MultiEpochChecks, unittest.TestCase):
     algorithm = "grpo"
     update = staticmethod(step)
 

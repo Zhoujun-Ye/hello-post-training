@@ -26,20 +26,20 @@ What does the reference preserve?
 
 Fix a prompt $x$. Let $C$ be the passing set, with $p=\pi(C\mid x)$ and $q=\pi_{\mathrm{ref}}(C\mid x)$ strictly between zero and one. Expected binary reward is just $p$. Factor each probability into class mass times conditional probability, then take logs and average:
 
-$$
+```math
 D_{\mathrm{KL}}(\pi \parallel \pi_{\mathrm{ref}})
 =D_{\mathrm{KL}}(\mathrm{Bern}(p) \parallel \mathrm{Bern}(q))
 +pD_C+(1-p)D_{C^c},
 \qquad D_S=D_{\mathrm{KL}}(\pi(\cdot\mid S) \parallel \pi_{\mathrm{ref}}(\cdot\mid S)).
-$$
+```
 
 At fixed $p$, maximizing $p-\beta D_{\mathrm{KL}}$ with positive $\beta$ sets both conditional divergences to zero. Differentiating the remaining Bernoulli term gives the stationarity condition:
 
-$$
+```math
 1-\beta\log\frac{p^{\star}(1-q)}{q(1-p^{\star})}=0
 \quad\Longrightarrow\quad
 \frac{p^{\star}}{1-p^{\star}}=e^{1/\beta}\frac{q}{1-q}.
-$$
+```
 
 If the reference splits correct solutions 3:1 between two styles, the exact unrestricted sequence optimum still splits them 3:1. As a fixed reference, SFT thus supplies preferences the verifier never expressed. Shared parameters and finite rollouts need not preserve that split.
 
@@ -47,21 +47,21 @@ From likelihood to prefix occupancy
 
 Concatenate $z=(x,y)$ and mark only response targets with $m_t=1$. With $L=\sum_t m_t$, the sequence negative log-likelihood and the textbook’s equal-response loss are
 
-$$
-N_\theta=-\sum_t m_t\log\pi_\theta(z_t\mid z_{<t}),\qquad
+```math
+N_\theta=-\sum_t m_t\log\pi_\theta(z_t\mid z_{\lt t}),\qquad
 \mathcal{L}_ {\mathrm{SFT}}=\mathbb{E}_ {(x,y)\sim\mathcal{D}_ {\mathrm{SFT}}}[N_\theta/L].
-$$
+```
 
 First remove the length divisor. Write $P$ for demonstrations and $Q$ for the model. Expanding KL Divergence leaves a parameter-independent data entropy. Taking logs of the autoregressive products and summing out each suffix gives, at fixed $x$,
 
-$$
+```math
 \mathbb{E}_ {P}[N_\theta]-\mathcal{H}(P)
 =D_{\mathrm{KL}}(P \parallel Q)
 =\sum_t\mathbb{E}_ {h_t\sim d_t^P}
 [D_{\mathrm{KL}}(P(\cdot\mid h_t) \parallel Q(\cdot\mid h_t))].
-$$
+```
 
-This proves the gradient equivalence of sequence MLE and forward KL. It also exposes the blind spot of teacher forcing: $h_t=(x,y_{<t})$ comes from demonstrations. After inventing a tool name the model may reach a prefix with no training supervision. This exposure bias motivates giving feedback on the student’s own rollouts.
+This proves the gradient equivalence of sequence MLE and forward KL. It also exposes the blind spot of teacher forcing: $h_t=(x,y_{\lt t})$ comes from demonstrations. After inventing a tool name the model may reach a prefix with no training supervision. This exposure bias motivates giving feedback on the student’s own rollouts.
 
 Two averages, one update
 
@@ -81,10 +81,10 @@ Reliability, coverage and selection
 
 Pass@1 is single-draw success. Use the complement for $k$ independent attempts. Given $c$ passes in $n$ independent draws, averaging over every size-$k$ subset yields an unbiased estimate without enumerating subsets:
 
-$$
+```math
 \mathrm{Pass@}k=1-(1-p)^k,\qquad
 \widehat{\mathrm{Pass@}k}=1-\frac{\binom{n-c}{k}}{\binom{n}{k}}.
-$$
+```
 
 For $n=5,c=2,k=3$, only one of ten subsets fails, giving 0.9. But if parsed answers are `B B A A C` and A is correct, Maj@3 selects B. Maj@k uses the mode, not an oracle, to choose an answer.
 

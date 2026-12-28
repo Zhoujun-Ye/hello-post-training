@@ -24,20 +24,20 @@ With 400 attempts you can draw 100 groups and expect 60.94 accepted groups. Swit
 
 Fix the policy, decoding settings, length limit and verifier. Let $p=p(x)=\mathbb{P}_ {y\sim\pi_{\mathrm{old}}}(R(x,y)=1)$. Binary rewards satisfy $R^2=R$, so
 
-$$
+```math
 \mathrm{Var}(R\mid x)=p-p^2=\frac{1}{4}-(p-\frac{1}{2})^2.
-$$
+```
 
 Conditional on a prompt, all-pass and all-fail are disjoint for G independent attempts. Their complement is the mixed event M. For proposal $\mu$, total probability and Bayes' rule give
 
-$$
+```math
 q_G(x)=1-p^G-(1-p)^G,\qquad Z=\mathbb{E}_{x\sim\mu}[q_G(x)],
-$$
+```
 
-$$
+```math
 \mathbb{E}[N_{\mathrm{mixed}}]=\lfloor B/G\rfloor Z,\qquad
-\mathbb{P}(x\mid M)=\frac{\mu(x)q_G(x)}{Z}\quad(Z>0).
-$$
+\mathbb{P}(x\mid M)=\frac{\mu(x)q_G(x)}{Z}\quad(Z\gt 0).
+```
 
 Here B counts attempts. G equal to one gives no contrast. If shared randomness correlates attempts, the powers need not describe the joint events.
 
@@ -51,22 +51,22 @@ global:     repeat (draw x, draw group) until mixed
 per-prompt: draw x once, repeat (draw group for x) until mixed
 ```
 
-$$
+```math
 g_{\mathrm{raw}}=\sum_x\mu(x)q_G(x)v_x,\qquad
 g_{\mathrm{global}}=\frac{g_{\mathrm{raw}}}{Z},\qquad
 g_{\mathrm{retry}}=\sum_x\mu(x)v_x.
-$$
+```
 
 Since $\mathbb{E}[U]=\mathbb{P}(M)\mathbb{E}[U\mid M]$, at fixed policy, independent fresh proposals and equal group weights, global rejection changes the prompt histogram but only rescales the expected update. Retrying each prompt divides its contribution by its own acceptance rate. For conditional vectors $(1,0),(0,1)$, global rejection gives about $(0.718,0.282)$ versus $(0.5,0.5)$ for retries.
 
 ### The Quantity We Want Is Transfer
 
-For a small plain step along prompt x's expected ascent direction $g_x$, first-order target gain per unit step size and expected cost $c_x>0$ is
+For a small plain step along prompt x's expected ascent direction $g_x$, first-order target gain per unit step size and expected cost $c_x\gt 0$ is
 
-$$
+```math
 \frac{\nabla_\theta J_{\mathrm{target}}^\top g_x}{c_x}
 =\frac{\Vert\nabla_\theta J_{\mathrm{target}}\Vert\thinspace\Vert g_x\Vert\cos\alpha}{c_x}.
-$$
+```
 
 The target gradient is usually unknown. Pass rate tells us neither the angle $\alpha$ nor the cost of long generations or tool calls. Noisy grading can produce high variance with little transfer.
 

@@ -51,3 +51,18 @@ def agentic_step(actor, optimizer, env, generator, *, max_turns, gamma=1.):
         观测位置预测下一动作。 / In the shifted sequence, position 2t predicts action 2t+1.
     """
     raise NotImplementedError("TODO 32: implement the entire update")
+
+
+def agentic_batch_step(actor, optimizer, envs, collect, generator, *,
+                       max_turns, max_action_tokens, gamma=1., bootstrap=None):
+    """变长多轨迹更新。 / Train on variable-length multi-turn episodes.
+    传入 31 的 collect_span_batch 作为 collect。每轮自回归生成至 EOS 0 或动作长度上限。
+    Use collect(envs, policy, max_turns) under no_grad. Sample one token at a time via
+    multinomial with generator. Include 0 as end of action, not end of episode.
+    Only for truncated histories, bootstrap(history_tuple) supplies a scalar continuation
+    (default zero). Discount once per turn. Zero padded returns. Reject nonpositive limits.
+    按轮广播回报，仅在动作位训练，先按轨迹求和再按批平均。
+    Replay once with attention_mask= and causal shift. Minimize the batch mean of
+    -sum(action log-prob * turn return). Step once. Return batch, detached [B,K] returns and loss.
+    """
+    raise NotImplementedError("TODO 32b: agentic_batch_step")

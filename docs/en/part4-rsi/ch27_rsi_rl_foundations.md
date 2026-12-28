@@ -39,46 +39,46 @@ The first two comparisons can both be positive while the third is negative. And 
 
 Write the training stack as tasks and trajectories, environment and harness, verifier or search rule, and learner, respectively:
 
-$$
+```math
 \mathcal{S}^{(k)}=(\mathcal{D}^{(k)},\mathcal{E}^{(k)},R^{(k)},\mathcal{A}^{(k)}).
-$$
+```
 
 The inner loop computes $\mathrm{RL}(\pi^{(k)};\mathcal{S}^{(k)})$ with the recipe fixed. In the outer loop, first let the policy upgrade that recipe, then train:
 
-$$
+```math
 \mathcal{S}^{(k+1)}=\mathcal{U}(\pi^{(k)},\mathcal{S}^{(k)}),\qquad
 \pi^{(k+1)}=\mathcal{F}(\pi^{(k)})=\mathrm{RL}(\pi^{(k)};\mathcal{S}^{(k+1)}).
-$$
+```
 
 The shorthand $\mathcal{F}$ hides stack history. Two copies of the same weights may learn differently from different archives. Freezing the stack freezes the **rules**, not necessarily the realized random rollouts.
 
 ### Derive the counterfactual
 
-Let $J_k=J(\pi^{(k)})$ use one independent suite and fixed inference budget $B_{\mathrm{eval}}$. Charge proposals, rejected trials, verification, search and updates to $C_k>0$. Insert and cancel intermediate scores:
+Let $J_k=J(\pi^{(k)})$ use one independent suite and fixed inference budget $B_{\mathrm{eval}}$. Charge proposals, rejected trials, verification, search and updates to $C_k\gt 0$. Insert and cancel intermediate scores:
 
-$$
+```math
 J_K-J_0=\sum_{k=0}^{K-1}(J_{k+1}-J_k)
 =\sum_{k=0}^{K-1} C_k\eta_k,\qquad
 \eta_k=\frac{J_{k+1}-J_k}{C_k}.
-$$
+```
 
 More total gain can simply mean more compute. For the same start and budget define $f_k(S)=J(\mathrm{RL}(\pi^{(k)};S))$. Subtract the two productivities; the starting score cancels:
 
-$$
+```math
 \eta_k(S)=\frac{f_k(S)-J_k}{C_k},\qquad
 \Delta_{\mathrm{rec}}^{(k)}
 =\eta_k(\mathcal{S}^{(k+1)})-\eta_k(\mathcal{S}^{(0)})
 =\frac{f_k(\mathcal{S}^{(k+1)})-f_k(\mathcal{S}^{(0)})}{C_k}.
-$$
+```
 
 In the example this is $(6-8)/100=-0.02$ percentage points per unit. With an unchanged stack the population contrast is zero. With a useful upgrade, both learning curves might flatten as tasks saturate; the relevant test is a **sustained positive difference**, not whether each new slope exceeds the previous slope.
 
 ### Locate the bottleneck in the gradient
 
-$$
+```math
 \hat{g}^{(k)}=\frac{1}{G}\sum_{i=1}^G\sum_{t=1}^{T_i}
 \nabla_\theta\log\pi_\theta(a_{i,t}\mid s_{i,t})\thinspace\hat{A}_{i,t}.
-$$
+```
 
 1. **Which trajectories enter the sum?** For a binary verifier, write $p=p_k(x)$ for single-try success. Since $R^2=R$, variance is $p-p^2$. In $G$ independent draws the probability of a mixed group is $1-(1-p)^G-p^G$. Even at $p=0.01$, eight draws miss every success about 92.3% of the time. Search can improve trajectories on fixed tasks; self-play can instead propose distinct, valid tasks near the solver's frontier.
 2. **Can the policy see and trust the distinction?** A harness that hides a failed assertion aliases different states. A reward $R=R^{\star}+\delta$ may favor the wrong action even with perfect observations. Replay failures with richer observations or independent grading before increasing sample count.

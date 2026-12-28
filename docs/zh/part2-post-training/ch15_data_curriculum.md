@@ -24,20 +24,20 @@ B           .1        .0001      .6561     .3438          28.2%
 
 固定策略、解码设置、长度上限和 Verifier，令 $p=p(x)=\mathbb{P}_ {y\sim\pi_{\mathrm{old}}}(R(x,y)=1)$。二值奖励满足 $R^2=R$，所以
 
-$$
+```math
 \mathrm{Var}(R\mid x)=p-p^2=\frac{1}{4}-(p-\frac{1}{2})^2.
-$$
+```
 
 给定题目，G 次独立采样全部成功与全部失败互斥，取补集即得到混合事件 M。令原始题目分布为 $\mu$，由全概率公式和贝叶斯公式：
 
-$$
+```math
 q_G(x)=1-p^G-(1-p)^G,\qquad Z=\mathbb{E}_{x\sim\mu}[q_G(x)],
-$$
+```
 
-$$
+```math
 \mathbb{E}[N_{\mathrm{mixed}}]=\lfloor B/G\rfloor Z,\qquad
-\mathbb{P}(x\mid M)=\frac{\mu(x)q_G(x)}{Z}\quad(Z>0).
-$$
+\mathbb{P}(x\mid M)=\frac{\mu(x)q_G(x)}{Z}\quad(Z\gt 0).
+```
 
 这里 B 按尝试次数计。G 为 1 时没有对比；共享随机性导致样本相关时，不能直接用乘方公式。
 
@@ -51,22 +51,22 @@ global:     repeat (draw x, draw group) until mixed
 per-prompt: draw x once, repeat (draw group for x) until mixed
 ```
 
-$$
+```math
 g_{\mathrm{raw}}=\sum_x\mu(x)q_G(x)v_x,\qquad
 g_{\mathrm{global}}=\frac{g_{\mathrm{raw}}}{Z},\qquad
 g_{\mathrm{retry}}=\sum_x\mu(x)v_x.
-$$
+```
 
 因为 $\mathbb{E}[U]=\mathbb{P}(M)\mathbb{E}[U\mid M]$，固定策略、独立补抽新题、按组等权平均时，全局过滤虽改变题目直方图，却只缩放期望更新。固定题目反复尝试则逐题除以各自的接受率。若 A、B 的条件向量为 $(1,0),(0,1)$，全局得到 $(0.718,0.282)$ 左右，逐题却是 $(0.5,0.5)$。
 
 ### 真正关心的是迁移
 
-对题目 x 的期望上升方向 $g_x$ 做普通小步更新，目标表现的一阶增益除以步长和期望成本 $c_x>0$ 为
+对题目 x 的期望上升方向 $g_x$ 做普通小步更新，目标表现的一阶增益除以步长和期望成本 $c_x\gt 0$ 为
 
-$$
+```math
 \frac{\nabla_\theta J_{\mathrm{target}}^\top g_x}{c_x}
 =\frac{\Vert\nabla_\theta J_{\mathrm{target}}\Vert\thinspace\Vert g_x\Vert\cos\alpha}{c_x}.
-$$
+```
 
 目标梯度通常未知。通过率看不到夹角 $\alpha$，也看不到长生成或工具调用的成本。若分歧来自判分噪声，方差很高也未必能迁移。
 

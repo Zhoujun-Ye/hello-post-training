@@ -71,3 +71,13 @@ def mt_dapo_loss(new: Tensor, old: Tensor, action_mask: Tensor, turn_ids: Tensor
         末轮按轨迹确定，不按组确定。 / Find the last action turn separately for each trajectory.
     """
     raise NotImplementedError("TODO 34b: fault-aware multi-turn DAPO")
+
+
+def group_trajectories(batch, group_size, faults):
+    """将练习 31 的轨迹按同题连续分组。 / Group prompt-major trajectories from 31.
+    输入 B*G 条轨迹和环境故障标志 [B*G]。截断不自动视为故障。
+    Return dict input_ids, attention_mask, action_mask, turn_ids [B,G,L], and
+    outcomes (sum of valid turn rewards) and bool faults [B,G]. Preserve fault rows
+    for auditing; do not classify truncation as a fault. Require G>=2 and complete groups.
+    """
+    raise NotImplementedError("TODO 34c: group_trajectories")

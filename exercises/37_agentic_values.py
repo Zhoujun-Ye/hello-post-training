@@ -91,3 +91,13 @@ def split_actor_critic_targets(rewards: Tensor, values: Tensor, next_values: Ten
         This VAPO-inspired split uses the caller's lambda, not an adaptive schedule.
     """
     raise NotImplementedError("TODO 37c: separate actor and critic targets")
+
+
+def extract_turn_values(critic, batch):
+    """从练习 31 的轨迹提取轮次边界价值。 / Read pre-action and post-observation values.
+    critic(ids, attention_mask=...) returns [B,L,1] causal prefix values. Call once under no_grad.
+    第 t 轮取动作前一个位置和本轮观测最后一个位置；终止后置零，截断保留自举值。
+    Return detached float32 (values, next_values) [B,K], zero pads and terminal next values.
+    A truncated final observation still supplies a next value.
+    """
+    raise NotImplementedError("TODO 37d: extract_turn_values")

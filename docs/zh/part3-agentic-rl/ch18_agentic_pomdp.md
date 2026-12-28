@@ -29,52 +29,52 @@ flowchart LR
 
 记第 $k$ 轮前的环境隐状态为 $s_k$。仓库里还有智能体没读过的文件，可见历史不足以还原状态，这就是部分可观测马尔可夫决策过程（POMDP）。
 
-$$
+```math
 \tau=(x,a_1,o_1,\ldots,a_T,o_T),\quad
 h_1=(x),\quad h_{k+1}=(h_k,a_k,o_k).
-$$
+```
 
 用 $K(o,s'\mid s,a)$ 联合描述回复与下一状态。初始信念为 $b_1(s)=P_{\mathcal{E}}(s\mid x)$。给定 $h_k$ 后，策略只凭这段历史采样，故动作本身不再透露 $s_k$ 的额外信息。于是依次得到联合预测、观测似然和后验：
 
-$$
+```math
 F_k(o,s')=\sum_s b_k(s)K(o,s'\mid s,a_k),\qquad
 P_{\mathcal{E}}(o\mid h_k,a_k)=\sum_{s'}F_k(o,s').
-$$
+```
 
-$$
+```math
 b_{k+1}(s')=\frac{F_k(o_k,s')}{\sum_u F_k(o_k,u)}.
-$$
+```
 
 这就是贝叶斯更新：只保留与实际回复相符的切片，再归一化。它描述可利用的信息，不要求程序真的枚举所有仓库。
 
 ### 轨迹分解（Trajectory Factorization）
 
-$$
+```math
 P_\theta(\tau,s_{1:T+1}\mid x)=b_1(s_1)
 \prod_{k=1}^T\pi_\theta(a_k\mid h_k)K(o_k,s_{k+1}\mid s_k,a_k).
-$$
+```
 
 对隐状态路径求和。与这份记录相容的路径共享相同的策略因子，可以先提到求和号外。剩下的求和用刚才的信念递推逐轮计算：
 
-$$
+```math
 P_\theta(\tau\mid x)=\prod_{k=1}^T
 \pi_\theta(a_k\mid h_k)P_{\mathcal{E}}(o_k\mid h_k,a_k).
-$$
+```
 
 从 $b_1$ 归纳可知，**固定**历史和动作后，第二项没有策略参数。换策略仍会改变哪些历史更常出现。对固定奖励和 $J=\mathbb{E}[R(\tau)]$，利用 $\nabla P=P\nabla\log P$，再将每轮动作自回归展开：
 
-$$
+```math
 \nabla_\theta J=\mathbb{E}[R(\tau)\nabla_\theta\log P_\theta(\tau\mid x)],\qquad
 \nabla_\theta\log P_\theta(\tau\mid x)=
-\sum_{k=1}^T\sum_{j=1}^{|a_k|}\nabla_\theta\log\pi_\theta(a_{k,j}\mid h_k,a_{k,<j}).
-$$
+\sum_{k=1}^T\sum_{j=1}^{|a_k|}\nabla_\theta\log\pi_\theta(a_{k,j}\mid h_k,a_{k,\lt j}).
+```
 
-展平为 $z_{1:L}$。动作位置的条件平均得分为 $\sum_v\nabla_\theta\pi_\theta(v\mid z_{<t})=\nabla_\theta 1=0$。乘上只依赖前缀的基线 $c$ 仍为零，故有精确等式
+展平为 $z_{1:L}$。动作位置的条件平均得分为 $\sum_v\nabla_\theta\pi_\theta(v\mid z_{\lt t})=\nabla_\theta 1=0$。乘上只依赖前缀的基线 $c$ 仍为零，故有精确等式
 
-$$
+```math
 \nabla_\theta J=\mathbb{E}\left[\sum_{t=1}^L m_t
-(R(\tau)-c(z_{<t}))\nabla_\theta\log\pi_\theta(z_t\mid z_{<t})\right].
-$$
+(R(\tau)-c(z_{\lt t}))\nabla_\theta\log\pi_\theta(z_t\mid z_{\lt t})\right].
+```
 
 实践中常用组内或轮级优势估计替换括号里的差值。若基线含当前动作自己的回报，就不能直接套用上面的零均值证明。
 
@@ -96,6 +96,8 @@ $$
 在 `collect_rollout` 中，先对 `max_turns < 1` 抛出 `ValueError`，再重置一次。策略接收不可变的完整历史，最后一次转移也要保留。任一结束标志或预算上限都应停止；真实终止优先，否则耗尽预算算截断。只使用提供的内存对象。
 
 `action_mask` 返回布尔型 `[B,T]`：角色 `[0,1,2,1,3]` 应得到 `[False,True,False,True,False]`（控制、动作、工具、采样 EOS、填充）。
+
+31c `collect_span_batch` 将动作、观测作为变长元组，环境接收完整动作。右填充后用 `roles` 区分提示、动作、观测和填充。动作里的 0 仍参与训练，填充的 0 不参与；`turn_ids` 在非动作位置为 -1。
 
 ```bash
 bash run-test 31

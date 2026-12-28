@@ -33,17 +33,17 @@ Decode emits one token per sequence per step. Small batches resemble matrix-vect
 
 For L layers, H KV heads, head dimension d, length S, concurrency B and b bytes per element, count both keys and values:
 
-$$
+```math
 M_{\mathrm{KV}}=2LHdSBb.
-$$
+```
 
 Use KV heads, not query heads, for GQA. With $L=32,H=8,d=128,S=8192,b=2$, one sequence costs 1 GiB and 32 cost 32 GiB before weights or prefix sharing. Doubling length roughly halves concurrency at fixed cache capacity.
 
 For mixed-precision AdamW, BF16 weights and gradients cost 2 bytes each. FP32 master weights and two moments cost 4 each. With $\Phi$ parameters and N data-parallel ranks:
 
-$$
+```math
 M_{\mathrm{train}}=(2+2+4+4+4)\Phi+M_{\mathrm{act}}.
-$$
+```
 
 | Sharding | Static bytes per rank |
 |---|---|
@@ -89,20 +89,20 @@ worker:   pause long generations at sync; resume with new version
 
 For the same prefix and action, denote selected probabilities by $n=\pi^{\mathrm{train}}_ {\theta_k}$, $o=\pi^{\mathrm{train}}_ {\theta_{k-\tau}}$ and $b=\pi^{\mathrm{infer}}_ {\theta_{k-\tau}}$. Multiply and divide by positive o:
 
-$$
+```math
 \rho=\frac{n}{b}=\underbrace{\frac{n}{o}}_ {\text{policy lag}}\underbrace{\frac{o}{b}}_{\text{engine mismatch}},
 \qquad
 \log\rho=(\log n-\log o)+(\log o-\log b).
-$$
+```
 
 If the current probability becomes 0.18 in our opening example, off-policy lag contributes 1.2 and engine mismatch 1.5, giving 1.8. Synchronization restores the first ratio to one, not necessarily the second.
 
 Truncated Importance Sampling (TIS) applies an upper cap c to the engine correction. Set $r=n/o$, $\bar{r}=\min(1+\epsilon,\max(1-\epsilon,r))$ and use action mask m:
 
-$$
+```math
 w=\mathrm{sg}(\min(c,o/b)),\qquad
 \mathcal{L}=-\frac{\sum_{i,t}m_{it}w_{it}\min(r_{it}A_{it},\bar{r}_ {it}A_{it})}{\sum_{i,t}m_{it}}.
-$$
+```
 
 With $c=1.3,\epsilon=0.1,A=1$, gain is $1.3\times1.1=1.43$. Clipping the total ratio instead gives 1.1. Truncation trades bias for variance control; it cannot turn an entire stale trajectory into a fresh sample.
 
@@ -127,6 +127,8 @@ The `[B,T]` inputs `new, old, rollout` are selected log-probs, not probabilities
 - `token_tis_weights`: exponentiate `old - rollout` and apply only a positive upper cap. No floor or rejection. Zero masked entries and detach.
 - `log_ratio_parts`: return `new - old.detach()` and detached `old - rollout`, zero invalid entries in both and check their sum.
 - `corrected_ppo_loss`: PPO-clip only the lag ratio, multiply by frozen TIS weights and divide by valid action count, not weight sum. Only `new` receives gradients. Return a differentiable zero for an empty mask.
+
+In 30c `off_policy_step`, log `rollout` from the engine, rescore `old` once before training without gradients, then refresh only `new` per pass. Apply the capped engine correction from 29 separately from PPO clipping. The first PPO ratio may be one even when the correction is not.
 
 ```bash
 POSTTRAINLAB_TARGET=exercises bash run-test 29

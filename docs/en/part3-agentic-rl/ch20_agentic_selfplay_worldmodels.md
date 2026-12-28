@@ -28,29 +28,29 @@ For the lower loop, branch from a real failing build and predict the next test o
 
 The asymmetric roles may share parameters but use different prompts and rewards. Let $p(x)=\mathbb{E}_ {\pi_{\mathrm{solv}},\mathcal{E}}[R\mid x]$ for binary $R$. Holding the other role fixed, each maximizes its own objective:
 
-$$
+```math
 J_{\mathrm{solv}}=\mathbb{E}_ {x\sim\pi_{\mathrm{prop}}}[p(x)],
 \qquad J_{\mathrm{prop}}=\mathbb{E}_ {x\sim\pi_{\mathrm{prop}}}[R_{\mathrm{prop}}(x)].
-$$
+```
 
 Paying $1-p$ invites impossible tasks. Instead, reject invalid, trivial or unstable tasks with zero reward. For a valid task use rescaled empirical variance:
 
-$$
+```math
 \hat{p}=\frac{1}{G}\sum_{i=1}^G R_i,\quad
 R_{\mathrm{prop}}=4\hat{p}(1-\hat{p})=1-(2\hat{p}-1)^2.
-$$
+```
 
 With four attempts, zero through four passes pay 0, 0.75, 1, 0.75, 0. But the reward **at the mean** is not the **mean reward**. For independent trials at fixed $x$, $G\hat{p}$ is binomial, so
 
-$$
+```math
 \mathbb{E}[\hat{p}]=p,\quad
 \mathbb{E}[\hat{p}^2]=p^2+\mathrm{Var}(\hat{p})=p^2+\frac{p(1-p)}{G}.
-$$
+```
 
-$$
+```math
 \mathbb{E}[R_{\mathrm{prop}}\mid x]
 =4(p-\mathbb{E}[\hat{p}^2])=4\frac{G-1}{G}p(1-p).
-$$
+```
 
 At $p=1/2,G=4$ expect 0.75, not 1. With one attempt all tasks tie at zero. After validation and scoring, update both sets of rollouts with their respective rewards, for example using DAPO or GSPO, then propose again against the new solver.
 
@@ -60,14 +60,14 @@ Fit $\hat{P}_ {\psi}(o\mid h,a)$ on real transitions. A Dyna-style loop mixes si
 
 Since the signed mass sums to zero, subtracting half the reward range changes nothing. The centered reward has magnitude at most half the range, giving total variation (TV):
 
-$$
+```math
 |J_P-J_Q|=\left|\sum_\tau(P(\tau)-Q(\tau))(R(\tau)-R_{\max}/2)\right|
 \le R_{\max} D_{\mathrm{TV}}(P,Q),
-$$
+```
 
-$$
+```math
 D_{\mathrm{TV}}(P,Q)=\frac{1}{2}\sum_\tau|P(\tau)-Q(\tau)|.
-$$
+```
 
 Replace one simulated turn at a time. $P^{(m)}$ uses the real kernel for the first $m$ turns and the simulated kernel thereafter. The policy acts throughout.
 
@@ -80,17 +80,17 @@ P^(3)   real   real   real
 
 Telescope $P-Q=\sum_{m=1}^T(P^{(m)}-P^{(m-1)})$ and apply the triangle inequality. Adjacent rows share the real prefix through action $a_m$. For each possible reply they also share a conditional simulated suffix whose probabilities sum to one. Summing out that suffix leaves exactly one local discrepancy:
 
-$$
+```math
 D_{\mathrm{TV}}(P^{(m)},P^{(m-1)})=
 \mathbb{E}_ {(h_m,a_m)\sim P}
 [D_{\mathrm{TV}}(P_{\mathcal{E}}(\cdot\mid h_m,a_m),\hat{P}_\psi(\cdot\mid h_m,a_m))]
 =\delta_m.
-$$
+```
 
-$$
+```math
 |J_P-J_Q|\le R_{\max}\sum_{m=1}^T\delta_m
 \le R_{\max}T\max_m\delta_m.
-$$
+```
 
 For unit terminal reward and per-turn error at most 0.02 on real visits, five turns give an upper bound of 0.10, not a prediction of 10% loss. With bounded rewards every turn, apply the bound to each prefix: $\sum_{k=1}^T k=T(T+1)/2$ explains the quadratic worst-case scaling.
 

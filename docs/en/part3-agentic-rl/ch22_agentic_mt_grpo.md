@@ -36,46 +36,46 @@ Token averaging gives reasoning four times the query's coefficient mass. Turn av
 2. Remove infrastructure faults before computing statistics. Dynamic Sampling skips groups with no outcome variation. On retained groups use $\hat{A}_i=R_i-\bar{R}$ with $\bar{R}$ the valid group mean. Some GRPO variants additionally divide by group standard deviation.
 3. Hold the old scores and advantages fixed across update epochs. Recompute new scores with the full prefix, including tool output. For retained trajectories define
 
-$$
+```math
 N_i=\sum_t m_{i,t},\qquad
-r_{i,t}=\frac{\pi_\theta(z_{i,t}\mid z_{i,<t})}
-{\pi_{\theta_{\mathrm{old}}}(z_{i,t}\mid z_{i,<t})}.
-$$
+r_{i,t}=\frac{\pi_\theta(z_{i,t}\mid z_{i,\lt t})}
+{\pi_{\theta_{\mathrm{old}}}(z_{i,t}\mid z_{i,\lt t})}.
+```
 
-$$
+```math
 f(r,A)=\min\left(rA,\mathrm{clip}(r,1-\epsilon_{\mathrm{low}},1+\epsilon_{\mathrm{high}})A\right).
-$$
+```
 
-$$
+```math
 \hat{J}_ {\mathrm{DAPO}}=\frac{\sum_{i,t}m_{i,t}f(r_{i,t},\hat{A}_i)}{\sum_i N_i}.
-$$
+```
 
-Maximize this batch surrogate or minimize its negative. For positive advantage the upper cap limits further gains; for negative advantage the lower floor limits gains from suppressing the action. Clip-Higher uses $\epsilon_{\mathrm{high}}>\epsilon_{\mathrm{low}}$ to leave more room for promising rare actions to grow.
+Maximize this batch surrogate or minimize its negative. For positive advantage the upper cap limits further gains; for negative advantage the lower floor limits gains from suppressing the action. Clip-Higher uses $\epsilon_{\mathrm{high}}\gt \epsilon_{\mathrm{low}}$ to leave more room for promising rare actions to grow.
 
 ### Length and credit dilution
 
 At $\theta=\theta_{\mathrm{old}}$, $r=1$ is inside the clip interval and $\nabla_\theta r=r\nabla_\theta\log\pi_\theta$. Let $a_{i,k}$ denote action positions in turn $k$, $n_{i,k}$ their count, and $g_{i,k}$ their summed score vector at this point:
 
-$$
-g_{i,k}=\sum_{t\in a_{i,k}}\nabla_\theta\log\pi_\theta(z_{i,t}\mid z_{i,<t}),
+```math
+g_{i,k}=\sum_{t\in a_{i,k}}\nabla_\theta\log\pi_\theta(z_{i,t}\mid z_{i,\lt t}),
 \qquad
 \nabla_\theta\hat{J}_ {\mathrm{DAPO}}\big|_ {\theta_{\mathrm{old}}}
 =\frac{\sum_i\hat{A}_ {i}\sum_k g_{i,k}}{\sum_j N_j}.
-$$
+```
 
 The scalar mass grows with length, but vectors may cancel. A separate problem persists even at equal lengths. Suppose only turn $k^{\star}$ is informative. Drop the episode index and separate the unnormalized contribution:
 
-$$
+```math
 \hat{g}=\hat{A} g_{k^{\star}}+\sum_{k\ne k^{\star}}\hat{A} g_k.
-$$
+```
 
 Assume the other terms have mean zero, the centered terms are mutually uncorrelated, and each irrelevant turn has variance $\sigma_{\mathrm{noise}}^2$. Only the pivotal term contributes to $\mu=\mathbb{E}[\hat{g}]$, but expanding the squared norm leaves every diagonal variance:
 
-$$
+```math
 \mathbb{E}[\Vert\hat{g}-\mu\Vert_2^2]=\sigma_{\mathrm{sig}}^2+(T-1)\sigma_{\mathrm{noise}}^2,
 \quad
 \mathrm{SNR}=\frac{\Vert\mu\Vert_2}{\sqrt{\sigma_{\mathrm{sig}}^2+(T-1)\sigma_{\mathrm{noise}}^2}}.
-$$
+```
 
 For fixed signal and positive constant noise this falls as $1/\sqrt{T}$. Correlated turns need covariance terms. On an individual failed run even an excellent first query receives negative credit.
 
@@ -83,18 +83,18 @@ For fixed signal and positive constant noise this falls as $1/\sqrt{T}$. Correla
 
 GSPO can pool over all action tokens in a sequence. The turn variant instead exponentiates the mean log ratio within each nonempty turn:
 
-$$
+```math
 s_{i,k}=\exp\left(\frac{1}{n_{i,k}}\sum_{t\in a_{i,k}}\log r_{i,t}\right)
 =\left(\prod_{t\in a_{i,k}}r_{i,t}\right)^{1/n_{i,k}}.
-$$
+```
 
 The derivative of the exponential supplies $s_{i,k}$; the old log-probability has zero derivative. For $T_i$ nonempty turns this yields
 
-$$
-\nabla_\theta s_{i,k}=\frac{s_{i,k}}{n_{i,k}}\sum_{t\in a_{i,k}}\nabla_\theta\log\pi_\theta(z_{i,t}\mid z_{i,<t}),
+```math
+\nabla_\theta s_{i,k}=\frac{s_{i,k}}{n_{i,k}}\sum_{t\in a_{i,k}}\nabla_\theta\log\pi_\theta(z_{i,t}\mid z_{i,\lt t}),
 \qquad
 \hat{J}_ {\mathrm{GSPO}}=\frac{\sum_{i,k} f(s_{i,k},\hat{A}_i)}{\sum_i T_i}.
-$$
+```
 
 Ratios 2 and 0.5 give $s=1$: a turn can escape clipping even if both tokens individually lie outside the interval. The geometric mean is length-normalized, not the joint likelihood ratio. The factor $1/n_{i,k}$ explains the equal turn weights in the table.
 
@@ -102,9 +102,9 @@ Ratios 2 and 0.5 give $s=1$: a turn can escape clipping even if both tokens indi
 
 For undiscounted terminal reward, condition on the next reply:
 
-$$
+```math
 Q^\pi(h,a)=\sum_o P_{\mathcal{E}}(o\mid h,a)V^\pi(h,a,o).
-$$
+```
 
 A policy that ignores the diagnostic cannot benefit from asking. Improve the continuation policy and the same query can outrank a direct guess. Branches finished by a stronger teacher estimate a different continuation value. Neither a different clip unit nor a longer log resolves this distinction.
 
@@ -128,6 +128,8 @@ A policy that ignores the diagnostic cannot benefit from asking. Improve the con
 **34.** `turn_gspo_loss` uses `[B,T]` log-probabilities and supplied `[B,K]` advantages indexed by turn, not necessarily broadcast episode credit. Mask before indexing, skip empty turns and clip symmetrically once per turn. `mt_dapo_loss` uses `[B,G,T]`: exclude `faults` before centering, skip constant groups, discount centered credit by `gamma ** (last_turn - turn)`, clip asymmetrically and average active tokens. Both return differentiable zero when empty; only `new` receives gradients.
 
 **35.** `token_coefficients` returns detached **ascent** coefficients, not loss derivatives. On action positions compare $\hat{A}_ {i}/\sum_j N_j$ with $\hat{A}_ {i}/(n_{i,k}\sum_j T_j)$. Count distinct nonempty turns per row, ignoring gaps. `task_shares` sums absolute coefficients by task then normalizes. Observations, absent tasks and zero-total batches contribute zero. This measures scalar weights before network Jacobians, not parameter gradient norms.
+
+34c `group_trajectories` restores prompt-major trajectories from 31c to `[B,G,L]` and sums only valid turn rewards. Use explicit environment fault flags, not truncation flags.
 
 ```bash
 bash run-test 34

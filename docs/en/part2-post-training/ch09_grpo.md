@@ -25,18 +25,18 @@ What does local standardization amplify?
 
 For a given $x$, draw $G$ independent responses from $b=\pi_{\theta_{\mathrm{old}}}$ and verify them to obtain $R_i$. Use the population standard deviation and broadcast to valid tokens:
 
-$$
+```math
 \bar{R}=\frac{1}{G}\sum_i R_i,\quad
 \hat{\sigma}^2=\frac{1}{G}\sum_i(R_i-\bar{R})^2,\quad
 \hat{A}_{i,t}=\hat{A}_i=\frac{R_i-\bar{R}}{\hat{\sigma}+\delta}.
-$$
+```
 
 Binary rewards satisfy $R_i^2=R_i$, so $\hat{\sigma}^2=\hat{p}-\hat{p}^2$ with $\hat{p}=\bar{R}$. For a mixed group and negligible $\delta$,
 
-$$
+```math
 \hat{A}_ {\mathrm{pass}}=\sqrt{\frac{1-\hat{p}}{\hat{p}}},\qquad
 \hat{A}_{\mathrm{fail}}=-\sqrt{\frac{\hat{p}}{1-\hat{p}}}.
-$$
+```
 
 A lone success receives $\sqrt{G-1}$. This amplifies a rare win **once observed**. All-pass and all-fail groups have zero numerators; a stabilizer cannot create contrast, though an additional KL term can remain active.
 
@@ -44,15 +44,15 @@ From response advantage to token gradient
 
 At each sampled prefix write $r_{i,t}=\pi_\theta/b$ and $u_{i,t}=\pi_{\mathrm{ref}}/\pi_\theta$. Using Chapter 07’s one-sided clipping, maximize
 
-$$
+```math
 F(r,A)=\min(rA,\mathrm{clip}(r,1-\epsilon,1+\epsilon)A),\quad
 k_3(u)=u-1-\log u.
-$$
+```
 
-$$
+```math
 J=\mathbb{E}\left[\frac{1}{G}\sum_i\frac{1}{L_i}\sum_{t=1}^{L_i}
 \left(F(r_{i,t},\hat{A}_ {i})-\beta k_3(u_{i,t})\right)\right].
-$$
+```
 
 At collection, ignoring KL, $\nabla_\theta r=r\nabla_\theta\log\pi_\theta$ gives a score coefficient of $\hat{A}_i/(G L_i)$ per token. With equal advantage a correct 20-token answer gets five times the reinforcement per token of a correct 100-token one. Conversely a long failure is penalized less per token. This is length bias, not evidence of locating the mistaken step.
 
@@ -69,12 +69,12 @@ repeat epochs:
 
 RLOO and REINFORCE++: Separate centering from scaling
 
-RLOO excludes the current answer from its baseline. For $G>1$, subtract its score from the total:
+RLOO excludes the current answer from its baseline. For $G\gt 1$, subtract its score from the total:
 
-$$
+```math
 b_{-i}=\frac{G\bar{R}-R_i}{G-1},\qquad
 R_i-b_{-i}=\frac{G}{G-1}(R_i-\bar{R}).
-$$
+```
 
 With conditionally independent on-policy draws and **summed** sequence log-probs, $g_i=\nabla_\theta\log\pi_\theta(y_i\mid x)$ is independent of the baseline, so $\mathbb{E}[b_{-i}g_i\mid x]=\mathbb{E}[b_{-i}\mid x]\nabla_\theta 1=0$. RLOO is unbiased; inclusive centering alone scales the expected gradient by $(G-1)/G$. Dividing by random length or local standard deviation invalidates this argument.
 
@@ -85,17 +85,17 @@ Why sampling and coverage can disagree
 
 For success rate $p$, subtract all-pass and all-fail probabilities. With $B$ generations, multiply by the number of fresh groups to obtain the expected mixed count:
 
-$$
+```math
 q_G(p)=1-p^G-(1-p)^G,\qquad
 \mathbb{E}[N_{\mathrm{mixed}}]=\lfloor B/G\rfloor\mathbb{E}_x[q_G(p_x)].
-$$
+```
 
-With $B=32,p=0.5$, $G=2$ yields 8 mixed groups in expectation versus 7 for $G=4$. Better odds per prompt need not mean more contrasts. Now consider the increasing function $f_k(p)=1-(1-p)^k$, concave for $k>1$:
+With $B=32,p=0.5$, $G=2$ yields 8 mixed groups in expectation versus 7 for $G=4$. Better odds per prompt need not mean more contrasts. Now consider the increasing function $f_k(p)=1-(1-p)^k$, concave for $k\gt 1$:
 
-$$
+```math
 \mathbb{E}_x[f_k(p_x)]\le f_k(\mathbb{E}_x[p_x]),\qquad
 \Delta\mathrm{Pass@}k\approx\mathbb{E}_x[k(1-p_x)^{k-1}\Delta p_x].
-$$
+```
 
 Move two prompts from $(0.4,0.4)$ to $(0.9,0)$. Mean Pass@1 rises from 0.4 to 0.45 but Pass@2 falls from 0.64 to 0.495. Under fixed independent decoding a reversal requires regression somewhere, not necessarily less within-prompt diversity. Near zero success, marginal coverage gain approaches $k$ precisely as mixed groups disappear.
 
@@ -111,6 +111,8 @@ Move two prompts from $(0.4,0.4)$ to $(0.9,0)$. Mean Pass@1 rises from 0.4 to 0.
 
 In 15 compare reduction axes. In 16 freeze old probabilities but differentiate the current branch in k3. In 17 take one unclipped step. In 18 reuse returns without a second KL. In 19 contrast drawing fresh prompts after rejection with retrying the same one: the former reweights by mixed probability; the latter preserves prompt weights but may never finish.
 
+Exercises 16, 17 and 18: At each step, run the model and sample only unfinished rows in original order. Stop when none remain. Keep the first EOS 0 and pad to `T` with zeros and a false mask. For lengths 1, 3 and 2 including EOS, the generation batch sizes are 3, 2 and 1. Both 16 and 18 skip the reference forward when `beta=0`.
+
 - [15_grpo.py](../../../exercises/15_grpo.py) · [Tests](../../../tests/test_15_grpo.py) · [Reference](../../../reference/15_grpo.py)
   `group_advantages`, `grpo_loss`, `rloo_advantages`, `rloo_loss`, `reinforce_plus_plus_advantages`, `reinforce_plus_plus_loss`, `reinforce_plus_plus_baseline_advantages`, `reinforce_plus_plus_baseline_loss`
 - [16_grpo_step.py](../../../exercises/16_grpo_step.py) · [Tests](../../../tests/test_16_grpo_step.py) · [Reference](../../../reference/16_grpo_step.py)
@@ -121,6 +123,8 @@ In 15 compare reduction axes. In 16 freeze old probabilities but differentiate t
   `reinforce_pp_step`
 - [19_group_sampling.py](../../../exercises/19_group_sampling.py) · [Tests](../../../tests/test_19_group_sampling.py) · [Reference](../../../reference/19_group_sampling.py)
   `sampling_stats`, `filter_gradients`
+
+16–18 use the left padding and optional KV cache of 04. In 16 and 18, compute advantages on the full rollout before splitting by prompt. Keep groups intact. Sum per-response means and divide by the mini-batch response count. Report the final weighted epoch loss.
 
 From the repository root, test your implementation:
 

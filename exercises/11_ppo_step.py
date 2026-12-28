@@ -18,17 +18,19 @@ from torch.optim import Optimizer
 import math
 
 
-def ppo_step(actor: nn.Module, critic: nn.Module, reference: nn.Module, optimizer: Optimizer,
+def ppo_step(actor: nn.Module, critic: nn.Module, reference: nn.Module | None, optimizer: Optimizer,
              prompt_ids: Tensor, verify: Callable[[Tensor, Tensor], Tensor], generator: Generator,
              *, max_new_tokens: int, temperature: float = 1., bootstrap_truncated: bool = False,
              epochs: int = 2, beta: float = .1, gamma: float = 1., lam: float = .95,
-             clip_eps: float = .2, value_coef: float = .5, entropy_coef: float = .01) -> dict[str, Tensor]:
-    """采样一次，在同一整批数据上做 epochs 次 PPO 更新。
-    Collect one rollout and perform epochs full-batch PPO updates on it.
+             clip_eps: float = .2, value_coef: float = .5, entropy_coef: float = .01,
+              attention_mask=None, use_cache=False,
+              mini_batch_size=None, micro_batch_size=None, shuffle=False) -> dict[str, Tensor]:
+    """采样一次，在固定数据上做多轮 PPO 更新。
+    Collect one rollout and perform multiple passes of PPO updates on it.
 
     公式与步骤 / Formula & Steps
-        1. 无梯度自回归采样 T 步，冻结所选词元的旧对数概率和前缀价值。
-           Sample autoregressively without gradients for T steps. Freeze selected
+        1. 无梯度自回归采样最多 T 步，冻结所选词元的旧对数概率和前缀价值。
+           Sample autoregressively without gradients for up to T steps. Freeze selected
            log-probs at generation time and snapshot prefix values before updating.
         2. 每个有效词元扣除 beta * k1，在末个有效位置加终局评分。
            Use sampled k1 = log p_old - log p_ref. Add the terminal score only
@@ -38,10 +40,10 @@ def ppo_step(actor: nn.Module, critic: nn.Module, reference: nn.Module, optimize
            Compute GAE backwards with discount gamma and trace decay lam. Freeze
            targets = old values + raw GAE. Center actor advantages over all valid
            tokens and divide by population std + 1e-8.
-        4. 每轮保留完整前缀，批量教师强制回放固定回答；反向传播前清空梯度。
+        4. 每轮保留完整前缀，批量教师强制回放固定回答；每个 mini-batch 开始时清空梯度。
            Each time, teacher-force the fixed prompt and response in one differentiable
            batched forward per trainable model. Preserve full prefixes; never resample
-           or backpropagate through generation. Clear gradients before each backward.
+           or backpropagate through generation. Clear gradients once per mini-batch.
         5. 对有效词元取均值，策略和价值共用 clip_eps，熵覆盖整个词表。
            策略取裁剪前后较小的收益，价值损失取裁剪前后较大平方误差的一半。
            Minimize clipped PPO policy loss + value_coef * clipped value loss
@@ -50,25 +52,45 @@ def ppo_step(actor: nn.Module, critic: nn.Module, reference: nn.Module, optimize
            around ratio 1 and around old values; take half the larger of the
            unclipped and clipped squared value errors.
 
+    生成与回放 / Generation and replay
+        attention_mask: 可选布尔左填充掩码 [B,P]，每行至少一个有效词元。回放拼接回答掩码。
+        If supplied, pass the left-padding mask extended with valid response positions as
+        attention_mask= to every full forward, sliced to the input width. Reject empty or gapped prompts.
+        use_cache=True 时先预填充，之后仅输入最新词元，按存活行同步缩减缓存。
+        Cached generation: prefill(ids, mask), then decode(last_ids [N,1], mask, cache)
+        return (next_logits [N,V], cache). Mask covers the whole prefix or is None.
+        On shrinkage use select_cache(cache, local_indices) before decoding. Never cache replay.
+
+    分批更新 / Batched updates
+        mini_batch_size、micro_batch_size 均以提示为单位，默认整批。组不拆散，优势和旧概率固定。
+        Positive sizes count prompts. Default to one full batch. Shuffle once per epoch via
+        randperm with generator if shuffle=True. Keep prompt groups together and statistics frozen.
+        每个 mini-batch 清梯度一次，逐 micro-batch 反传，按整个 mini-batch 的分母归一化后更新一次。
+        Accumulate micro-batch sums divided by the mini-batch denominator, then step once.
+        Each epoch reports total pre-step numerators / total mass, including partial batches.
+
     参数与形状 / Args & Shapes
-        prompt_ids [B,P]：等长、非空、无填充。Equal-length nonempty unpadded prompts.
-        因果模型 / Causal outputs: actor and frozen reference logits [B,L,V],
+        prompt_ids [B,P]：非空提示 / nonempty prompts.
+        因果模型 / Causal outputs: actor and frozen reference logits [N,L,V] (N = current batch size),
         critic prefix values [B,L,1]. optimizer 同时更新 / owns actor and critic.
-        T = max_new_tokens. 每步每行抽一个词元，结束后也继续抽样。
-        Draw once per row per step even after EOS with
+        T = max_new_tokens. 每步按原顺序仅对未结束行前向并抽样，全结束即停。EOS 0 有效，其后补零且掩码为假。
+        Forward and sample only unfinished rows in original order. Stop when none remain.
+        Keep EOS 0; pad later positions to T with zeros and a false mask. Use
         torch.multinomial(probs, 1, generator=generator).
         仅调用一次 / Call verify(ids, mask) once for scores [B].
 
     返回 / Returns
         脱离计算图的字典 / Dict of detached tensors:
         [B,T] ids (仅回答 / responses only), mask (bool), old_log_probs, rewards,
-        advantages (白化 / whitened), targets; [epochs] losses (每步更新前 / pre-step).
-        除 ids 外，填充处清零。Zero masked rollout entries except ids.
+        advantages (白化 / whitened), targets; [epochs] losses (每轮加权 / weighted per epoch).
+        填充处清零。Zero masked rollout entries.
 
     约束与边界 / Rules & Edge Cases
+        beta=0 时跳过参考模型（可传 None），entropy_coef=0 时跳过熵计算。
+        Skip reference (may be None) for beta=0 and skip entropy for entropy_coef=0.
         独立实现，不导入前题答案。Implement from scratch without earlier solutions.
         保留首个 EOS (0)，屏蔽后续词元；默认到达上限即终止，终止时自举值为零。
-        Include the first EOS (0), mask later draws. By default the horizon is
+        Include the first EOS (0), mask padding. By default the horizon is
         terminal. All terminals, including EOS at the horizon, bootstrap from zero.
         若 bootstrap_truncated=True 且无 EOS，忽略评分，用最后一个词元之后的冻结价值自举。
         Only with bootstrap_truncated=True and no EOS, ignore the score and

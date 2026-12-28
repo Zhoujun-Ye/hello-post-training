@@ -33,17 +33,17 @@ Decode 每步每条只生成一个 token，小批量下近似矩阵向量乘，�
 
 对 L 层、H 个 KV 头、头维度 d、长度 S、并发 B、每元素 b 字节，键和值各一份：
 
-$$
+```math
 M_{\mathrm{KV}}=2LHdSBb.
-$$
+```
 
 用 GQA 的 KV 头数而非查询头数。取 $L=32,H=8,d=128,S=8192,b=2$，一条就要 1 GiB，32 条要 32 GiB，尚未计权重或共享前缀。长度翻倍，固定缓存预算下并发约减半。
 
 混合精度 AdamW 每个参数的 BF16 权重与梯度各 2 字节，FP32 主权重和一、二阶矩各 4 字节。设参数量 $\Phi$，数据并行数 N：
 
-$$
+```math
 M_{\mathrm{train}}=(2+2+4+4+4)\Phi+M_{\mathrm{act}}.
-$$
+```
 
 | 分片方式 | 每卡静态字节 |
 |---|---|
@@ -89,20 +89,20 @@ worker:   pause long generations at sync; resume with new version
 
 同一前缀和动作，记 $n=\pi^{\mathrm{train}}_ {\theta_k}$，$o=\pi^{\mathrm{train}}_ {\theta_{k-\tau}}$，$b=\pi^{\mathrm{infer}}_ {\theta_{k-\tau}}$ 为对应的已选动作概率。乘除同一个正数 o：
 
-$$
+```math
 \rho=\frac{n}{b}=\underbrace{\frac{n}{o}}_ {\text{policy lag}}\underbrace{\frac{o}{b}}_{\text{engine mismatch}},
 \qquad
 \log\rho=(\log n-\log o)+(\log o-\log b).
-$$
+```
 
 开头的例子若当前概率变为 0.18，Off-Policy Lag 对应 1.2，引擎偏差为 1.5，合计 1.8。同步时第一项比率回到 1，但第二项不一定。
 
 Truncated Importance Sampling（TIS）只对引擎修正设上限 c。令 $r=n/o$，$\bar{r}=\min(1+\epsilon,\max(1-\epsilon,r))$，动作掩码为 m：
 
-$$
+```math
 w=\mathrm{sg}(\min(c,o/b)),\qquad
 \mathcal{L}=-\frac{\sum_{i,t}m_{it}w_{it}\min(r_{it}A_{it},\bar{r}_ {it}A_{it})}{\sum_{i,t}m_{it}}.
-$$
+```
 
 例如 $c=1.3,\epsilon=0.1,A=1$，增益为 $1.3\times1.1=1.43$，直接裁总比率只得 1.1。截断用偏差换方差控制，不能把整条旧轨迹变成新策略样本。
 
@@ -127,6 +127,8 @@ $$
 - `token_tis_weights`：只用 `old - rollout` 取指数，只设正上界，不设下界、不拒绝，屏蔽位置为零，结果脱图。
 - `log_ratio_parts`：返回 `new - old.detach()` 和脱图的 `old - rollout`，无效处均清零，检查两项之和。
 - `corrected_ppo_loss`：只裁滞后比率，乘冻结的 TIS 权重，除以有效动作数而非权重和。只让 `new` 求导，全空返回可导零。
+
+30c `off_policy_step` 先由 engine 采样并记录 `rollout`，训练模型更新前无梯度重算 `old`，之后每轮只重算 `new`。用 29 的上截断比率校正引擎偏差，PPO 只裁剪 `new/old` 对应的概率比。首轮 PPO 比率可以是 1，而校正权重仍不为 1。
 
 ```bash
 POSTTRAINLAB_TARGET=exercises bash run-test 29

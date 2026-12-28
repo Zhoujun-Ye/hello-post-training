@@ -24,37 +24,37 @@ fail        0.2     0    -0.8       0             0.16
 
 ### 1. 对分布求导
 
-从 1 开始编号，令 $s_t=(x,y_{<t})$。先假设奖励函数本身不显含策略参数，回答长度有上限，$0<\gamma\le1$。我们要最大化
+从 1 开始编号，令 $s_t=(x,y_{\lt t})$。先假设奖励函数本身不显含策略参数，回答长度有上限，$0\lt \gamma\le1$。我们要最大化
 
-$$
+```math
 J(\theta)=\mathbb{E}_ {x\sim\mathcal{D},\ y\sim\pi_\theta(\cdot\mid x)}[R(x,y)],
 \qquad R(x,y)=\sum_{k=1}^T\gamma^{k-1}r_k.
-$$
+```
 
 对正的似然有 $\nabla_\theta f=f\nabla_\theta\log f$。固定 $x$，逐项使用这个恒等式。取对数把第 01 章的概率连乘变成求和，记各 token 的 score 为 $g_t=\nabla_\theta\log\pi_\theta(y_t\mid s_t)$：
 
-$$
+```math
 \nabla_\theta\sum_y\pi_\theta(y\mid x)R(x,y)
 =\sum_y\pi_\theta(y\mid x)R(x,y)\sum_t g_t
 =\mathbb{E}\left[\sum_t\sum_k\gamma^{k-1}g_t r_k\mid x\right].
-$$
+```
 
 ### 2. 用因果性去掉过去的奖励
 
 固定前缀后，概率之和恒为 1，所以 score 的条件均值为零：
 
-$$
+```math
 \mathbb{E}[g_t\mid s_t]=\sum_{v\in\mathcal{V}}\pi_\theta(v\mid s_t)
 \nabla_\theta\log\pi_\theta(v\mid s_t)
 =\nabla_\theta\sum_v\pi_\theta(v\mid s_t)=0.
-$$
+```
 
-当 $k<t$ 时，先把所有后缀求和，它们的条件概率之和为 1。此时前缀已经确定了 $r_k$，所以 $\mathbb{E}[g_t r_k]=\mathbb{E}[r_k\mathbb{E}[g_t\mid s_t]]=0$。单条轨迹上这些乘积未必是零，留下它们只会引入过去奖励的波动。对剩余项拆出 $\gamma^{k-1}=\gamma^{t-1}\gamma^{k-t}$，再对提示词取平均，得到 **token 级策略梯度定理**：
+当 $k\lt t$ 时，先把所有后缀求和，它们的条件概率之和为 1。此时前缀已经确定了 $r_k$，所以 $\mathbb{E}[g_t r_k]=\mathbb{E}[r_k\mathbb{E}[g_t\mid s_t]]=0$。单条轨迹上这些乘积未必是零，留下它们只会引入过去奖励的波动。对剩余项拆出 $\gamma^{k-1}=\gamma^{t-1}\gamma^{k-t}$，再对提示词取平均，得到 **token 级策略梯度定理**：
 
-$$
+```math
 G_t=\sum_{k=t}^T\gamma^{k-t}r_k,\qquad
 \nabla_\theta J=\mathbb{E}\left[\sum_{t=1}^T\gamma^{t-1}g_t G_t\right].
-$$
+```
 
 奖励为 $(2,4)$、$\gamma=0.5$ 时，Reward-to-Go 是 $(4,4)$，梯度权重却是 $(4,2)$。若只有终局奖励且 $\gamma=1$，所有 token 共享一个结果，但各自的梯度向量依然不同。
 
@@ -64,10 +64,10 @@ $$
 
 要实现梯度上升 $\theta\gets\theta+\alpha\hat{g}$，可以固定当前策略采出的样本，最小化下面的代理损失。停止梯度 $\mathrm{sg}$ 保留数值但截断求导路径。令 $b=0$ 就是基础版 REINFORCE。
 
-$$
+```math
 L=-\frac{1}{B}\sum_{i=1}^B\sum_{t=1}^{T_i}\gamma^{t-1}
 \mathrm{sg}[G_{i,t}-b(s_{i,t})]\log\pi_\theta(y_{i,t}\mid s_{i,t}).
-$$
+```
 
 ```text
 repeat:
@@ -88,17 +88,17 @@ repeat:
 
 固定一个状态和一步决策，记 $h=g(G-b)$，$w=\Vert g\Vert_2^2$。各参数方向的方差之和，即条件协方差矩阵的迹，为 $\mathbb{E}[\Vert h\Vert_2^2\mid s]-\Vert\mathbb{E}[h\mid s]\Vert_2^2$。第二项与 $b$ 无关，只需对第一项求导：
 
-$$
+```math
 \frac{d}{db}\mathbb{E}[w(G-b)^2\mid s]
 =2b\mathbb{E}[w\mid s]-2\mathbb{E}[wG\mid s].
-$$
+```
 
 二阶导数为 $2\mathbb{E}[w\mid s]$。当它为正时，唯一最优解及其与价值基线的差为
 
-$$
+```math
 b^{\star}(s)=\frac{\mathbb{E}[wG\mid s]}{\mathbb{E}[w\mid s]},\qquad
 b^{\star}(s)-V^\pi(s)=\frac{\mathrm{Cov}(w,G\mid s)}{\mathbb{E}[w\mid s]}.
-$$
+```
 
 开头例子里，比值是 $0.032/0.16=0.2$。失败样本的梯度大，给它配错权重的代价也更高。逐样本计算大模型梯度范数很贵，因此常用学习得到的前缀价值做基线，但它不一定是方差最小的选择。
 
@@ -106,10 +106,10 @@ $$
 
 同一个提示词独立抽 $B\ge2$ 份回答。固定其余回答，它们的留一均值（LOO）$\bar{R}_{-i}$ 在给定提示词后与第 $i$ 份回答独立，因此可以用零均值证明。若把自己也算进来，便有
 
-$$
+```math
 R_i-\bar{R}=R_i-\frac{R_i+(B-1)\bar{R}_ {-i}}{B}
 =\frac{B-1}{B}(R_i-\bar{R}_{-i}).
-$$
+```
 
 期望序列梯度也按同一比例缩小。两份奖励为 1 和 0，包含自身时权重为 $\pm0.5$，留一则是 $\pm1$。另一个便宜的做法是标量 EMA：先用旧基线算权重，**再**更新 $b\gets\beta b+(1-\beta)\bar{R}$，$\beta$ 常取 0.9 到 0.999。代价是无法区分题目难度和前缀位置。
 
@@ -118,21 +118,21 @@ $$
 > [!WARNING]
 > **权重为正，概率也可能下降。** 记序列 score 为 $g_i$，沿 $\eta\sum_j w_jg_j$ 更新，一阶展开如下。共享参数使其他样本的梯度有机会抵消自身项。即使某个偏移量在期望中消失，它仍会影响有限批次的更新。
 
-$$
+```math
 \Delta\log\pi_\theta(y_i\mid x_i)\approx
 \eta w_i\Vert g_i\Vert_2^2+\eta\sum_{j\ne i}w_j g_i^\top g_j.
-$$
+```
 
 > [!WARNING]
 > 对包含自身的均值做 detach 并不能创造统计独立性。同样，在本批样本上拟合最优基线适合做诊断，不能据此声称本批梯度无偏。
 
 > [!NOTE]
-> 二元奖励方差 $p(1-p)$ 在通过率为 0.5 时最大。对 $0<p<1$，按成败拆开序列 score $g$ 就能看出，有对比未必有学习方向。两组均值相同则梯度为零。若 $p=0$ 或 $1$，精确居中后每个样本都为零，错误的常数基线却仍可能留下噪声。
+> 二元奖励方差 $p(1-p)$ 在通过率为 0.5 时最大。对 $0\lt p\lt 1$，按成败拆开序列 score $g$ 就能看出，有对比未必有学习方向。两组均值相同则梯度为零。若 $p=0$ 或 $1$，精确居中后每个样本都为零，错误的常数基线却仍可能留下噪声。
 
-$$
+```math
 \mathbb{E}[(R-p)g\mid x]=p(1-p)
 \left(\mathbb{E}[g\mid x,R=1]-\mathbb{E}[g\mid x,R=0]\right).
-$$
+```
 
 ## 动手练习与自测
 
@@ -150,9 +150,13 @@ $$
 
 **[04_reinforce_step.py](../../../exercises/04_reinforce_step.py)** · [测试](../../../tests/test_04_reinforce_step.py) · [参考实现](../../../reference/04_reinforce_step.py)
 
-`reinforce_step` 要独立实现。每条无填充提示词连续重复 `G` 次。无梯度生成时，`T` 轮都对所有行调用 `torch.multinomial(probs, 1, generator=generator)`，包括已结束行。保留 EOS 0，屏蔽其后抽样。只对 `[B,G,T]` 调一次 `verify(ids, mask)`，广播原始分数，不减基线。冻结旧对数概率，完整拼接提示词与回答，做一次可求导的教师强制前向（`P-1+t` 预测回答下标 `t`）。两次 logits 均除以相同温度，概率、分数和损失用 FP32。
+`reinforce_step` 要独立实现。每条提示词连续重复 `G` 次。无梯度生成时，使用 `torch.multinomial(probs, 1, generator=generator)`。每步按原顺序仅对未结束行前向并抽样，全部结束即停。保留首个 EOS 0，其后补零至 `T`，填充位置的 mask 为假。只对 `[B,G,T]` 调一次 `verify(ids, mask)`，广播原始分数，不减基线。冻结旧对数概率，完整拼接提示词与回答，做一次可求导的教师强制前向（`P-1+t` 预测回答下标 `t`）。两次 logits 均除以相同温度，概率、分数和损失用 FP32。
 
-组大小或生成长度小于 1、温度非正或非有限、使用的分数非有限，都要在更新前抛出 `ValueError`。清梯度，对按回答平均的负目标反传，只更新一次。返回无梯度的 `ids`、布尔 `mask`、`old_log_probs`、`advantages`，形状均为 `[B,G,T]`（除 ID 外屏蔽位置归零），以及形状 `[1]` 的更新前 `losses`。
+组大小或生成长度小于 1、温度非正或非有限、使用的分数非有限，都要在更新前抛出 `ValueError`。清梯度，对按回答平均的负目标反传，只更新一次。返回无梯度的 `ids`、布尔 `mask`、`old_log_probs`、`advantages`，形状均为 `[B,G,T]`（屏蔽位置归零），以及形状 `[1]` 的更新前 `losses`。
+
+04 支持变长提示。用布尔 `attention_mask` 左填充，例如 `[0,1,1]` 和 `[1,1,1]`，最后一列都预测首个回答词元。回放时拼接回答掩码再按输入长度截取。注意力掩码保留提示，损失掩码只选回答。
+
+开启 `use_cache` 时，先用 `prefill` 建立 KV Cache，随后 `decode` 每行只吃最新一个词元，注意力掩码仍覆盖完整前缀。例如本步保留第 1、3 行，下步只保留其中第二行，两次传给 `select_cache` 的索引分别是 `[1,3]` 和 `[1]`。训练回放不复用生成缓存。
 
 在仓库根目录针对练习实现运行：
 

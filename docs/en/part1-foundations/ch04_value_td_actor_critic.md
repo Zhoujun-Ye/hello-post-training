@@ -6,7 +6,7 @@
 
 A global baseline gives the same prediction before the first token and after a decisive calculation. Can we instead ask, **how much better does the answer look after this token?** The actor $\pi_\theta$ chooses tokens. The critic $V_\phi$ predicts remaining return under that actor, not the score a perfect solver could earn.
 
-A typical value model starts from an SFT or reward-model checkpoint and uses a scalar linear head instead of a vocabulary projection. Its input at position $t$ must represent $S_t=(x,y_{<t})$, before action $A_t=y_t$. Unlike a final reward model it must predict from incomplete text.
+A typical value model starts from an SFT or reward-model checkpoint and uses a scalar linear head instead of a vocabulary projection. Its input at position $t$ must represent $S_t=(x,y_{\lt t})$, before action $A_t=y_t$. Unlike a final reward model it must predict from incomplete text.
 
 ## Intuition & Visual Walkthrough
 
@@ -30,32 +30,32 @@ Monte Carlo (MC) sees a success everywhere. One-step Temporal Difference (TD) re
 
 For complete on-policy trajectories the conditional mean of $G_t$ is $V^\pi(S_t)$. Squared error learns this mean because the derivative of $\mathbb{E}[(v-G_t)^2/2\mid S_t]$ is $v-\mathbb{E}[G_t\mid S_t]$. Fitting all prefixes gives
 
-$$
+```math
 \mathcal{L}_ {\mathrm{MC}}(\phi)=\frac{1}{2}\mathbb{E}_ {\tau\sim\pi}
 \left[\sum_{t=1}^T(V_\phi(S_t)-G_t)^2\right].
-$$
+```
 
 TD(0) samples just the first step of the Bellman equation and substitutes a prediction for the rest. This use of an estimate inside a target is **Bootstrapping**. Write $V_t=V_\phi(S_t)$ and set $V_{T+1}=0$ at true termination.
 
-$$
+```math
 Y_t=r_t+\gamma V_{t+1},\qquad \delta_t^V=Y_t-V_t.
-$$
+```
 
 To compare targets, fix $S_t=s$ and write $\mu=\mathbb{E}[Y\mid s]$. Split $Y-V^\pi(s)$ into $Y-\mu$ and $\mu-V^\pi(s)$. The cross term averages to zero, leaving
 
-$$
+```math
 \mathbb{E}[(Y-V^\pi(s))^2\mid s]
 =\mathrm{Var}(Y\mid s)+(\mu-V^\pi(s))^2.
-$$
+```
 
 MC has zero bias but samples every future decision. TD uses only the sampled reward and successor, often reducing noise. To see the price, write $e=V_\phi-V^\pi$. Substitution cancels the exact Bellman terms:
 
-$$
+```math
 \mathbb{E}[Y_t\mid s]-V^\pi(s)
 =\mathbb{E}[r_t+\gamma V^\pi(S_{t+1})\mid s]-V^\pi(s)
 +\gamma\mathbb{E}[e(S_{t+1})\mid s]
 =\gamma\mathbb{E}[e(S_{t+1})\mid s].
-$$
+```
 
 The squared bias is the square of this **mean** error, not the mean squared error of the next prediction. Opposite successor errors may cancel at a state but still distort which action looks best.
 
@@ -63,31 +63,31 @@ The squared bias is the square of this **mean** error, not the mean squared erro
 
 Semi-gradient TD freezes the target for this update. With $\nabla_\phi\mathrm{sg}[Y_t]=0$, the chain rule gives
 
-$$
+```math
 L_{\mathrm{TD}}=\frac{1}{2}(\mathrm{sg}[Y_t]-V_t)^2,\quad
 \nabla_\phi L_{\mathrm{TD}}=-\delta_t^V\nabla_\phi V_t,\quad
 \phi\gets\phi+\alpha_v\delta_t^V\nabla_\phi V_t.
-$$
+```
 
 A positive TD Error pulls today's prediction up without pushing tomorrow's target down through a second gradient path. This seeks consistency with the Bellman backup within the function class (a projected fixed point). It differs from minimizing the mean squared Bellman residual, which **averages before squaring**:
 
-$$
+```math
 L_{\mathrm{BR}}=\frac{1}{2}\mathbb{E}[(\mathbb{E}[\delta_t^V\mid S_t])^2].
-$$
+```
 
 Hold the sampling policy fixed. Write $D_t=\nabla_\phi V_t$, $\delta=\delta_t^V$. Differentiating the conditional mean gives a product of conditional means:
 
-$$
+```math
 \nabla_\phi L_{\mathrm{BR}}=\mathbb{E}\left[
 \mathbb{E}[\delta\mid S_t](\gamma\mathbb{E}[D_{t+1}\mid S_t]-D_t)\right].
-$$
+```
 
 Simply removing stop-gradient gives $\delta(\gamma D_{t+1}-D_t)$ on one sample. Expand the conditional mean of the product into a product of means plus covariance:
 
-$$
+```math
 \mathbb{E}[\nabla_\phi(\delta^2/2)]-\nabla_\phi L_{\mathrm{BR}}
 =\gamma\mathbb{E}[\mathrm{Cov}(\delta,D_{t+1}\mid S_t)].
-$$
+```
 
 This is the double-sampling problem. Two independent next-step draws from the same prefix, one for each factor, would remove that covariance. Deterministic append does not suffice: the sampled tokens can still vary.
 
@@ -97,17 +97,17 @@ Exact policy iteration evaluates $Q^\pi$, then makes $\pi'$ greedy. Since $(\mat
 
 With samples, update $Q(s,a)\gets Q(s,a)+\alpha[Y-Q(s,a)]$. At a nonterminal successor $s'$ the target determines the policy being evaluated:
 
-$$
+```math
 Y_{\mathrm{SARSA}}=r+\gamma Q(s',a'),\qquad a'\sim\pi(\cdot\mid s').
-$$
+```
 
-$$
+```math
 Y_{\mathrm{Expected\ SARSA}}=r+\gamma\sum_b\pi(b\mid s')Q(s',b).
-$$
+```
 
-$$
+```math
 Y_{\mathrm{Q\text{-}learning}}=r+\gamma\max_b Q(s',b).
-$$
+```
 
 At termination all three use $r$. With the transition and table fixed, Expected SARSA removes next-action sampling noise without changing the mean. Q-learning changes the continuation to greedy. It can learn from exploratory behavior if the data cover the relevant actions.
 
@@ -115,11 +115,11 @@ At termination all three use $r$. With the transition and table fixed, Expected 
 
 **Advantage theorem.** With an exact critic, fix the state and action. The first two terms in the TD error average to the one-step expansion of $Q^\pi$:
 
-$$
+```math
 \mathbb{E}[\delta_t^V\mid s,a]
 =r(s,a)+\gamma\sum_{s'}P(s'\mid s,a)V^\pi(s')-V^\pi(s)
 =Q^\pi(s,a)-V^\pi(s)=A^\pi(s,a).
-$$
+```
 
 Since $g_t=\nabla_\theta\log\pi_\theta(A_t\mid S_t)$ is fixed inside this conditional expectation, $\mathbb{E}[g_t\delta_t^V]=\mathbb{E}[g_t A^\pi(S_t,A_t)]$. Use the same residual twice, with different derivatives:
 

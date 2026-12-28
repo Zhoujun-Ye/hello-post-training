@@ -25,10 +25,10 @@ Deleting the failed call and its reply from the middle branch makes listing the 
 
 Let $\mathcal{T}^+(x)=\lbrace\tau:R(\tau)=1\rbrace$ and $p=P_{\theta_{\mathrm{old}}}(\mathcal{T}^+(x)\mid x)$. If every winning path requires an action with zero sampling probability, $p=0$. All returns and centered advantages then vanish, as does the sampled outcome gradient. For $G$ independent attempts:
 
-$$
+```math
 P(\text{no pass})=(1-p)^G,\qquad
 P(\text{mixed})=1-(1-p)^G-p^G.
-$$
+```
 
 Even at $p=0.01$, eight attempts miss every success about 92% of the time. The scale $1/G$ is a sampling heuristic, not a hard cutoff. At the opposite extreme, perfect imitation of a single winning script also eliminates contrast on deterministic tasks.
 
@@ -38,32 +38,32 @@ Behavior cloning optimizes on expert histories $d_{\pi^{\star}}$, but deployment
 
 After a first deviation the remaining decisions can all go wrong. By step $k$ the chance of deviation is at most $k\varepsilon$. Summing bounded per-step excess costs gives the familiar worst-case scaling, not a quadratic probability of terminal failure:
 
-$$
+```math
 \sum_{k=1}^T k\varepsilon=\frac{\varepsilon T(T+1)}{2}=O(\varepsilon T^2).
-$$
+```
 
 ### Rejection sampling fine-tuning (RFT)
 
-Sample the base policy or teacher in the live sandbox and keep verified successes. For $p_{\mathrm{base}}(x)>0$ this samples a conditional distribution:
+Sample the base policy or teacher in the live sandbox and keep verified successes. For $p_{\mathrm{base}}(x)\gt 0$ this samples a conditional distribution:
 
-$$
+```math
 q^{\star}(\tau\mid x)=
 \frac{P_{\pi_{\mathrm{base}}}(\tau\mid x)\thinspace\mathbf{1}[R(\tau)=1]}
 {p_{\mathrm{base}}(x)}.
-$$
+```
 
 Freeze that target. Expand forward KL using Chapter 18's trajectory factorization:
 
-$$
+```math
 D_{\mathrm{KL}}(q^{\star} \parallel P_\theta)
 =\mathbb{E}_ {q^{\star}}\left[\log q^{\star}-\sum_k\log P_{\mathcal{E}}(o_k\mid h_k,a_k)
 -\sum_k\log\pi_\theta(a_k\mid h_k)\right].
-$$
+```
 
-$$
+```math
 D_{\mathrm{KL}}(q^{\star} \parallel P_\theta)=C-
-\mathbb{E}_ {q^{\star}}\left[\sum_t m_t\log\pi_\theta(z_t\mid z_{<t})\right].
-$$
+\mathbb{E}_ {q^{\star}}\left[\sum_t m_t\log\pi_\theta(z_t\mid z_{\lt t})\right].
+```
 
 The first two terms go into $C$ because neither changes with the student. Thus the trainable term is masked negative log-likelihood (NLL). Missing any positive-mass target path entirely gives infinite forward KL. This favors covering diverse successes but cannot invent a recovery absent from the sample.
 
@@ -71,10 +71,10 @@ The first two terms go into $C$ because neither changes with the student. Thus t
 
 Another way to reach realistic errors is to let the student act and ask a stronger teacher to score the sampled action tokens. Use a dense reverse-KL signal in the masked gradient:
 
-$$
-\hat{A}_ {t}^{\mathrm{OPD}}=\log\pi_{\mathrm{teach}}(z_t\mid z_{<t})
--\log\pi_{\theta_{\mathrm{old}}}(z_t\mid z_{<t}).
-$$
+```math
+\hat{A}_ {t}^{\mathrm{OPD}}=\log\pi_{\mathrm{teach}}(z_t\mid z_{\lt t})
+-\log\pi_{\theta_{\mathrm{old}}}(z_t\mid z_{\lt t}).
+```
 
 If the teacher saw a longer log or a different tool schema, this compares different decisions. Score the same token on exactly the same prefix, including failures.
 
@@ -90,14 +90,16 @@ If the teacher saw a longer log or a different tool schema, this compares differ
 
 [33_agentic_replay.py](../../../exercises/33_agentic_replay.py) · [Tests](../../../tests/test_33_agentic_replay.py) · [Reference](../../../reference/33_agentic_replay.py)
 
-In `rft_loss`, keep verified rows with $N_i=\sum_t m_{i,t}>0$ in set $I$. The exercise deliberately **averages within each trajectory** before averaging rows, unlike the sum in the exact KL. Two paths of lengths 2 and 8 with mean NLLs 1 and 3 yield 2, not the pooled-token mean 2.6.
+In `rft_loss`, keep verified rows with $N_i=\sum_t m_{i,t}\gt 0$ in set $I$. The exercise deliberately **averages within each trajectory** before averaging rows, unlike the sum in the exact KL. Two paths of lengths 2 and 8 with mean NLLs 1 and 3 yield 2, not the pooled-token mean 2.6.
 
-$$
+```math
 L_{\mathrm{RFT}}=-\frac{1}{|I|}\sum_{i\in I}\frac{1}{N_i}\sum_t m_{i,t}\log p_{i,t},
 \qquad L=L_{\mathrm{online}}+wL_{\mathrm{RFT}}.
-$$
+```
 
 Return a differentiable zero if $I$ is empty. In `hybrid_replay_loss` keep the supplied online loss intact and add weighted replay NLL separately. Both branches need gradients. Old successes are not fresh group members.
+
+33c `replay_update` checks verification and action masks before storing unpadded successful trajectories. Keep full context when a trajectory recovers from a tool error.
 
 ```bash
 bash run-test 33

@@ -31,10 +31,10 @@ flowchart TD
 
 ### 五项约定
 
-$$
+```math
 \mathcal{I}=(x,s_0^{\mathrm{env}},\mathcal{T}_ {\mathcal{E}},
 \mathcal{O}_{\mathcal{E}},V),\qquad V(s_T^{\mathrm{env}},\tau)\in\lbrace0,1\rbrace.
-$$
+```
 
 指令和快照确定起点。转移核描述什么变了，观测核描述看到了什么。两者未必同步：数据库写入可能成功了，但回复超时。
 
@@ -44,32 +44,32 @@ $$
 4. 诊断信息要足以区分可恢复的错误。
 5. 工具应提供题面没有、又能影响最优决策的信息。若查询只回显题面，策略很难学到何时值得排查。
 
-$$
+```math
 \mathcal{T}_{\mathcal{E}}((s')^{\mathrm{ver}}=s^{\mathrm{ver}}\mid s,a)=1
 \qquad \forall a\in\mathcal{A}.
-$$
+```
 
 ### 评分噪声怎样改变梯度
 
 假设误判率只取决于真实二元结果 $R^{\star}$：成功被判失败的概率为 $\alpha$，失败被判成功的概率为 $\beta$。给定轨迹，可以把两种情况写在一起：
 
-$$
+```math
 q=\mathbb{E}[\tilde{R}\mid\tau]=(1-\alpha)R^{\star}+\beta(1-R^{\star})
 =(1-\alpha-\beta)R^{\star}+\beta.
-$$
+```
 
 记 $S=\nabla_\theta\log P_\theta(\tau\mid x)$。因为 $\sum_\tau\nabla_\theta P_\theta(\tau\mid x)=\nabla_\theta 1$，得分向量均值为零。先对评分器的随机性取平均：
 
-$$
+```math
 \mathbb{E}[\tilde{R} S]=\mathbb{E}[qS]
 =(1-\alpha-\beta)\nabla_\theta J^{\star}+\beta\mathbb{E}[S]
 =(1-\alpha-\beta)\nabla_\theta J^{\star}.
-$$
+```
 
-$$
+```math
 \mathrm{Var}(\tilde{R}\mid\tau)=q(1-q)
 =\alpha(1-\alpha)R^{\star}+\beta(1-\beta)(1-R^{\star}).
-$$
+```
 
 取 $\alpha=0.2,\beta=0.1$，真实通过率从 0.4 升至 0.6，观测值却只从 0.38 升至 0.52。差距缩到七成，单次评分仍有波动。若 $\alpha+\beta=1$，信号消失；若超过 1，方向反转。
 
@@ -77,10 +77,10 @@ $$
 
 挖掘历史补丁时，在两个快照上分别跑两套测试。新增测试要暴露原缺陷（`FAIL_TO_PASS`），原有回归测试要一直通过（`PASS_TO_PASS`）。修复前就通过的新测试无法证明修复有效。
 
-$$
+```math
 (V_{\mathrm{new}}(s_{\mathrm{pre}}),V_{\mathrm{new}}(s_{\mathrm{post}}))=(0,1),
 \quad (V_{\mathrm{reg}}(s_{\mathrm{pre}}),V_{\mathrm{reg}}(s_{\mathrm{post}}))=(1,1).
-$$
+```
 
 反向合成可以从唯一答案出发，逐跳移除证据，看能否走捷径；也可以给通过测试的代码引入语义错误，按失败日志写工单。开放任务既要核对必改项，也要核对不该动的部分；文章评分则要为每条标准找到证据。
 
@@ -100,12 +100,14 @@ $$
 
 对 $K$ 个动作，即使截断也令尾值为零。用整条历史做一次可求导的 teacher forcing：在 `[o0,a1,o1,a2,o2]` 中，位置 0、2 的 logits 预测位置 1、3 的动作。概率、得分和损失用 float32。
 
-$$
+```math
 G_{K+1}=0,\quad G_k=r_k+\gamma G_{k+1},\qquad
 L=-\sum_{k=1}^K G_k\log\pi_\theta(a_k\mid h_k).
-$$
+```
 
 反传前清梯度，更新一次，返回脱离计算图的历史 `[1,2K+1]`、回报 `[K]` 和更新前标量损失。不要导入其他练习。
+
+32b `agentic_batch_step` 接收 31c 的采集函数。EOS 只结束当前动作，环境决定是否终止。截断时可用最后观测后的 `bootstrap`，真正终止则为零。每轮折扣一次，同一动作的所有词元共享回报，训练只选择动作位。
 
 ```bash
 bash run-test 32

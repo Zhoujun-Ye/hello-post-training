@@ -18,6 +18,8 @@ Compare search coverage with the same policy's unaided held-out accuracy to test
 
 import torch
 
+from ._rollout import generate, score
+
 
 def verified_loss(logits, candidates, accepted):
     """按题目等权蒸馏通过验证的答案。 / Distill verified answers with equal weight per solved prompt.
@@ -83,8 +85,8 @@ def search_distill_round(policy, optimizer, features, verifier, truth, train, he
         Evaluate first and clear stale gradients. Draw k answers per training prompt via
         torch.multinomial with replacement=True and the supplied generator. Use only train
         verifier decisions. Run search and both evaluations under no_grad.
-        若有通过样本，固定候选，带梯度重算训练分数，用 verified_loss 模仿并更新一次。最后再评估。
-        If any draw passes, recompute train logits with gradients, imitate the fixed candidates
+        先筛出至少一次通过的题，仅对这些题带梯度重算分数，用 verified_loss 更新一次。最后再评估。
+        Before the gradient forward, select only solved prompts. Imitate their fixed candidates
         via verified_loss and step once. Evaluate the same policy again.
 
     参数与形状 / Args & Shapes:
@@ -120,10 +122,48 @@ def search_distill_round(policy, optimizer, features, verifier, truth, train, he
         accepted = verifier[train].gather(1, candidates)
     loss = probs.new_zeros(())
     # Even a zero-gradient optimizer step could change weights via weight decay.
-    if accepted.any():
-        loss = verified_loss(policy(features[train]), candidates, accepted)
+    solved = accepted.any(dim=1)
+    if solved.any():
+        logits = policy(features[train][solved])
+        loss = verified_loss(logits, candidates[solved], accepted[solved])
         loss.backward()
         optimizer.step()
     after = _pass_at_one(policy, *evaluation)
     return dict(candidates=candidates, accepted=accepted, loss=loss.detach(),
                 coverage=accepted.any(1).float().mean(), before=before, after=after)
+
+
+def sequence_distill_round(actor, optimizer, prompts, verify, generator, *, k, max_new_tokens,
+                           attention_mask=None, use_cache=False):
+    """自回归搜索和筛选式 SFT。 / Autoregressive search followed by verified SFT.
+    按练习 04 的生成规则对每题采 k 条，温度 1，EOS 0 有效。仅重放通过验证的回答。
+    Use 04 generation (optional left padding/cache), prompts [B,P], positive k and T=max_new_tokens.
+    Call verify(ids, mask) once under no_grad for bool [B,k]. Replay accepted sequences only.
+    Mean response-token NLL per draw, then mean over passes per prompt, then over solved prompts.
+    Keep duplicates. Skip gradient forward and step on no passes; loss then scalar zero.
+    返回脱图字典 / Detached dict ids and mask [B,k,T], accepted [B,k], scalar loss and coverage.
+    训练批不含留出题。 / Use training prompts only; evaluate held-out prompts separately.
+    """
+    if k < 1 or max_new_tokens < 1:
+        raise ValueError("Expected positive budgets")
+    optimizer.zero_grad(set_to_none=True)
+    with torch.no_grad():
+        ids, mask, _ = generate(actor, prompts, attention_mask, max_new_tokens,
+                                1., generator, use_cache, k)
+        accepted = verify(ids, mask)
+        if accepted.dtype != torch.bool or accepted.shape != ids.shape[:2]:
+            raise ValueError("Expected boolean verification [B,k]")
+    counts = accepted.sum(1)
+    solved = counts > 0
+    loss = torch.tensor(0.)
+    if solved.any():
+        rows = accepted.nonzero()[:, 0]
+        attn = None if attention_mask is None else attention_mask[rows]
+        valid = mask[accepted]
+        logp = score(actor, prompts[rows], attn, ids[accepted], valid, 1.)
+        nll = -logp.sum(1) / valid.sum(1)
+        loss = (nll / counts[rows]).sum() / solved.sum()
+        loss.backward()
+        optimizer.step()
+    return dict(ids=ids, mask=mask, accepted=accepted, loss=loss.detach(),
+                coverage=solved.float().mean())

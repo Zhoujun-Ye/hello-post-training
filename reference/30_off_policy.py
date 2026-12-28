@@ -16,6 +16,8 @@ import math
 
 import torch
 
+from ._rollout import generate, score
+
 
 def _clipped_gain(log_ratio, advantages, eps_low, eps_high):
     """比较裁剪前后的收益。 / Compare raw and clipped gains.
@@ -98,3 +100,36 @@ def corrected_ppo_loss(new, old, rollout, mask, advantages, clip_eps, cap):
     weights = engine.clamp(max=math.log(cap)).exp()
     gain = _clipped_gain(lag[mask], advantages.detach()[mask], clip_eps, clip_eps)
     return -(weights[mask] * gain).mean()
+
+
+def off_policy_step(actor, engine, optimizer, prompt_ids, verify, generator, *,
+                    max_new_tokens, epochs=2, cap=2., clip_eps=.2):
+    """离策略更新。 / Run a corrected rollout and learner update.
+    用独立采样引擎生成一次，更新前用训练模型冻结重算一次，每轮重新计分并更新。
+    Unpadded prompts [B,P]. Under no_grad sample the engine at temperature 1 with the
+    given generator, active rows only, EOS 0 included then zero padding to T=max_new_tokens.
+    Call verify(ids, mask) once for [B] scores, broadcast over valid tokens as advantages.
+    Rescore once with the initial actor under no_grad. Freeze both sets of log-probs.
+    Each pass rescore with gradients and step on corrected_ppo_loss; never resample.
+    返回脱图字典 / Detached dict: ids, mask, rollout, old, advantages [B,T], losses [epochs].
+    Reject nonpositive horizon, epochs, cap or clip_eps before sampling.
+    """
+    if min(max_new_tokens, epochs, cap, clip_eps) <= 0:
+        raise ValueError("Expected positive horizon, passes, cap and clip")
+    with torch.no_grad():
+        ids, mask, rollout = generate(engine, prompt_ids, None, max_new_tokens, 1., generator, False)
+        rewards = verify(ids, mask).float()
+        if not torch.isfinite(rewards).all():
+            raise ValueError("Nonfinite score")
+        advantages = rewards[:, None].expand_as(mask).masked_fill(~mask, 0)
+        old = score(actor, prompt_ids, None, ids, mask, 1.)
+    losses = []
+    for _ in range(epochs):
+        optimizer.zero_grad(set_to_none=True)
+        new = score(actor, prompt_ids, None, ids, mask, 1.)
+        loss = corrected_ppo_loss(new, old, rollout, mask, advantages, clip_eps, cap)
+        loss.backward()
+        optimizer.step()
+        losses.append(loss.detach())
+    return dict(ids=ids, mask=mask, rollout=rollout, old=old, advantages=advantages,
+                losses=torch.stack(losses))

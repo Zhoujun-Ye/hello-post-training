@@ -7,6 +7,28 @@ and explicit masks. Unless noted, training budgets and hyperparameters are
 examples. A diagnostic or adaptation below is not a claim about the original
 paper's training recipe.
 
+## From rollout to update
+
+The [shared reference adapter](reference/_rollout.py) separates generation
+from differentiable replay. In 04, 11, 16–18, 21–24, 26 and the sequence
+variant of 38, left padding is optional. With caching, keep the same active
+rows in the KV cache and the sampler. EOS counts once; later padding never counts.
+
+In 11, 16, 18 and 21–24 a mini-batch is one optimizer step. Split it by
+prompt, never within a group. Each micro-batch contributes a loss sum divided
+by the **same mini-batch denominator**:
+
+| Exercise | Denominator |
+| --- | --- |
+| 11 PPO, 21 DAPO, 24 CISPO | Valid tokens (retained groups only for DAPO) |
+| 16 GRPO, 18 REINFORCE++, 23 GSPO | Responses, after reducing within each response |
+| 22 Dr. GRPO | Responses times the generation budget |
+
+The batch from [31](reference/31_agentic_rollout.py) connects multi-token
+actions to [policy updates](reference/32_agentic_step.py), [FIFO replay](reference/33_agentic_replay.py),
+[grouping](reference/34_agentic_objectives.py) and [turn values](reference/37_agentic_values.py).
+Observations condition the next action but never become action labels.
+
 ## Foundations and supervision
 
 | Exercise | Source | What to compare |

@@ -41,11 +41,17 @@ class RolloutChecks:
         # Build an independent scalar-per-trajectory oracle.
         algo = self.algorithm
         gen = torch.Generator().manual_seed(42)
-        draws = [torch.multinomial(torch.full((6, 3), 1/3), 1, generator=gen) for _ in range(3)]
-        ids = torch.cat(draws, 1).reshape(2, 3, 3)
-        mask = torch.ones_like(ids, dtype=torch.bool)
-        for t in (1, 2):
-            mask[..., t] = mask[..., t-1] & ids[..., t-1].ne(0)
+        ids = torch.zeros(6, 3, dtype=torch.long)
+        mask = torch.zeros_like(ids, dtype=torch.bool)
+        alive = torch.ones(6, dtype=torch.bool)
+        for t in range(3):
+            if not alive.any():
+                break
+            mask[:, t] = alive
+            probs = torch.full((int(alive.sum()), 3), 1/3)
+            ids[alive, t] = torch.multinomial(probs, 1, generator=gen).squeeze(1)
+            alive = ids[:, t].ne(0)
+        ids, mask = ids.view(2, 3, 3), mask.view(2, 3, 3)
         scores = self.scores.detach()
         credit = scores - scores.mean(1, keepdim=True)
         if algo == 'reinforce':
@@ -107,7 +113,14 @@ class RolloutChecks:
     def test_autoregressive_prefix_and_eos(self):
         self.actor.weight.data[2, 1] = 100
         self.actor.weight.data[1, 0] = 100
+        sizes = []
+        def record(_, inputs):
+            if not torch.is_grad_enabled():
+                sizes.append(len(inputs[0]))
+        self.actor.register_forward_pre_hook(record)
         result = self.run_batch()
+        self.assertEqual(sizes, [6, 3])
+        self.assertFalse(result['ids'][~result['mask']].any())
         self.assertEqual(result['ids'][0, :, :2].tolist(), [[1, 0]] * 3)
         self.assertEqual(result['mask'].sum(-1).tolist(), [[2]*3, [1]*3])
 
@@ -130,7 +143,8 @@ class RolloutChecks:
         batch = self.run_batch()
         epochs = 1 if self.algorithm in ('reinforce', 'rloo') else 2
         seq = check_generation(self, self.actor, self.prompts.repeat_interleave(3, 0),
-                               batch['ids'], epochs, batch['old_log_probs'], batch['mask'])
+                               batch['ids'], epochs, batch['old_log_probs'], batch['mask'],
+                               replay_rows=slice(0, 3) if self.algorithm == "dapo" else None)
         if self.algorithm == 'reinforce_pp':
             check_replay(self, self.ref, seq, 1, frozen=True)
 
@@ -170,3 +184,46 @@ class RolloutChecks:
             self.assertFalse(result["loss"].requires_grad)
         else:
             self.assertEqual(result["losses"].shape, (len(steps),))
+
+    def test_left_padding_and_cache_compaction(self):
+        from _causal import CachedLM
+
+        self.actor, self.ref = CachedLM(), CachedLM()
+        self.opt = torch.optim.SGD(self.actor.parameters(), lr=.1)
+        self.prompts = torch.tensor([[2, 1], [1, 2]])
+        attention = torch.tensor([[False, True], [True, True]])
+        result = self.run_batch(attention_mask=attention, use_cache=True)
+        calls = self.actor.calls
+        self.assertEqual([x[0] for x in calls[:3]], ["prefill", "select", "decode"])
+        torch.testing.assert_close(calls[0][2], attention.repeat_interleave(3, 0))
+        self.assertEqual(calls[1][1].tolist(), [3, 4, 5])
+        self.assertEqual(calls[2][1].shape, (3, 1))
+        self.assertEqual(result["mask"].sum(-1).tolist(), [[1]*3, [2]*3])
+        expected = torch.cat((attention.repeat_interleave(3, 0), result["mask"].flatten(0, 1)), 1)
+        if self.algorithm == "dapo":
+            expected = expected[:3]
+        torch.testing.assert_close(calls[-1][2], expected[:, :calls[-1][1].size(1)])
+
+
+class MultiEpochChecks(RolloutChecks):
+    def test_micro_batches_preserve_objective_and_partial_steps(self):
+        self.prompts = torch.tensor([[1, 2], [2, 1], [1, 1]])
+        self.scores = torch.tensor([[1., 2., 0.], [2., 1., 1.], [0., 2., 1.]])
+        results = []
+        for micro in (None, 1):
+            self.actor = torch.nn.Embedding(3, 3)
+            self.actor.weight.data.zero_()
+            self.opt = torch.optim.SGD(self.actor.parameters(), lr=.1)
+            steps, sizes = [], []
+
+            def record(_, inputs):
+                if torch.is_grad_enabled():
+                    sizes.append(len(inputs[0]))
+
+            self.actor.register_forward_pre_hook(record)
+            self.opt.register_step_post_hook(lambda *_: steps.append(1))
+            result = self.run_batch(epochs=2, mini_batch_size=2, micro_batch_size=micro, shuffle=True)
+            self.assertEqual(len(steps), 4)
+            self.assertEqual(sizes, [6, 3]*2 if micro is None else [3]*6)
+            results.append((self.actor.weight.detach(), result[self.loss_key]))
+        torch.testing.assert_close(results[0], results[1])

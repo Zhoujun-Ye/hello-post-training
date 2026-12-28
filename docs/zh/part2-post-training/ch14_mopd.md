@@ -25,45 +25,46 @@ code   (50%)  ->     900 actions    ->       code
 
 从 $P(x,d)=P(d)P(x\mid d)$ 抽题，冻结领域老师 $q_d$，学生 $p=\pi_\theta$ 生成完整回答。由全期望公式：
 
-$$
+```math
 \mathcal{L}_ {d}=\mathbb{E}_ {x\mid d}D_{\mathrm{KL}}(p(\cdot\mid x) \parallel q_d(\cdot\mid x)),\qquad
 \mathcal{L}=\sum_{d=1}^M P(d)\mathcal{L}_d.
-$$
+```
 
 混合比例和域内抽题分布固定，求导可逐项进行。沿用上一章的 $S_t=\nabla_\theta\log p(y_t\mid h_t)$，令 $r_u^{(d)}=\log q_d(y_u\mid h_u)-\log p(y_u\mid h_u)$。现在最小化正 KL，故有负号：
 
-$$
+```math
 \nabla_\theta\mathcal{L}
 =-\sum_d P(d)\mathbb{E}_ {x\mid d,\thinspace y\sim p}
 \left[\sum_t S_t\sum_{u=t}^{|y|} r_u^{(d)}\right].
-$$
+```
 
 实作中常用局部近似。若有完整 logits，可直接对每个固定前缀的词表 Reverse KL 求导；若只有已采动作的分数，按下列流程。两者都不同于上式的未来累积信用。
 
 ```text
 sample (domain, prompt); generate with old student
-route each row to its specialist on the same prefixes
+group rollout rows by teacher_id
+for each nonempty group: score only its rows and scatter log-probs back
 A = detach(selected_teacher_logp - old_student_logp)
 zero non-actions; use A in the local ascent surrogate
 ```
 
 ### 分母如何改变课程
 
-令 $g_{it}$ 为逐动作损失梯度，$L_i>0$ 为有效长度，$H_i=\sum_t g_{it}$。下面比较两种归约，并非声称它们都无偏估计原始序列目标。
+令 $g_{it}$ 为逐动作损失梯度，$L_i\gt 0$ 为有效长度，$H_i=\sum_t g_{it}$。下面比较两种归约，并非声称它们都无偏估计原始序列目标。
 
-$$
+```math
 \hat{G}_ {\mathrm{seq}}=\frac{1}{N}\sum_i\frac{H_i}{L_i},
 \qquad
 \mathbb{E}[\hat{G}_{\mathrm{seq}}]=\sum_d P(d)\mathbb{E}[H_i/L_i\mid d].
-$$
+```
 
 逐 token 平均则是两个随机和之比。记 $\bar{L}_d=\mathbb{E}[L_i\mid d]$，$\bar{g}_d=\mathbb{E}[H_i\mid d]/\bar{L}_d$。独立同分布采样且均值有限时，分子分母各除以 N，用大数定律：
 
-$$
+```math
 \hat{G}_{\mathrm{tok}}=\frac{\sum_i H_i/N}{\sum_i L_i/N}
 \xrightarrow{p}\sum_d
 \frac{P(d)\bar{L}_d}{\sum_j P(j)\bar{L}_j}\bar{g}_d.
-$$
+```
 
 因此相对抽题比例，领域权重乘上了域均长与总体均长之比。若长度与难度相关，域内的 $\mathbb{E}[H_i/L_i\mid d]$ 也未必等于 $\bar{g}_d$。只调域间比例，无法消除域内长题的额外权重。
 
@@ -73,7 +74,7 @@ $$
 > 路由不是平均老师。比如同一动作的两位老师打分为 −1、−7，旧学生为 −3。选第一位得到 +2，平均 log-prob 却得到 −1，更新方向反了。
 
 > [!TIP]
-> 分域记录有效长度、差值分布和梯度范数。起点差距大的域可能方差更高。若 $\nabla\mathcal{L}_a^\top\nabla\mathcal{L}_b<0$，沿 a 的负梯度走一小步会一阶增大 b 的损失。除了单科成绩，还要测试需要数学与代码的组合题。
+> 分域记录有效长度、差值分布和梯度范数。起点差距大的域可能方差更高。若 $\nabla\mathcal{L}_a^\top\nabla\mathcal{L}_b\lt 0$，沿 a 的负梯度走一小步会一阶增大 b 的损失。除了单科成绩，还要测试需要数学与代码的组合题。
 
 > [!NOTE]
 > 比较总 FLOPs 时要计入专家训练。教材引用的研究中，外部现成老师并未稳定胜过等总算力的直接 GRPO；复用学生自己的 GRPO 检查点在蒸馏阶段更高效。这是两个不同的成本口径。
@@ -82,7 +83,9 @@ $$
 
 - 回顾 [25_distillation.py](../../../exercises/25_distillation.py) · [测试](../../../tests/test_25_distillation.py) · [参考实现](../../../reference/25_distillation.py)
 
-重点重做 `mopd_token_advantages`。`old` 是 `[B,T]`，`teacher` 是 `[B,D,T]` 的已采 token 分数，`teacher_ids` 为 `[B]` 整数。第 i 行只读 `teacher[i, teacher_ids[i], :]`，减旧学生，按布尔动作掩码清零，返回脱图 `[B,T]`。可用相同前缀、不同路由的两行检查索引。
+25b 的 `mopd_token_advantages` 接收完整学生轨迹 `input_ids [B,T+1]` 和路由编号 `teacher_ids [B]`。例如编号为 `[2,0,2]` 时，教师 2 一次处理第 0、2 行，教师 0 只处理第 1 行，教师 1 不调用。三位教师合计处理 3 条轨迹，而不是先给全部 9 个样本与教师组合打分。
+
+在 `torch.no_grad()` 下调用各组的 `teachers[d](ids)`。打分函数接收 `[N,T+1]`，返回 `ids[:,1:]` 中每个词元在对应前缀下的对数概率 `[N,T]`。先按原行序写回，再减去 `old [B,T]`，用布尔 `mask` 将非动作置零。动作掩码不用于裁剪教师输入，因为提示词也是前缀的一部分。
 
 选中老师后，结果应与 `opd_token_advantages` 一致。对照 `opd_sequence_advantages` 的后缀和、`opd_reverse_kl` 的采样与全词表分支，以及 `hybrid_advantages` 的结果奖励混合，区分选老师、分信用和组合奖励。
 

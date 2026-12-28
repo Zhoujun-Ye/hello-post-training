@@ -17,18 +17,14 @@
 
 </div>
 
-## 为什么是 Hello Post-Training？
+**用 PyTorch 从零实现大模型后训练算法。** 从 RLHF、RLVR 到 Agentic RL，跟着 29 章双语教程做 38 道 CPU 练习。会用张量和 `backward()` 就能开始，无需下载模型权重或数据集。
 
-照着 `trl` 或 `verl` 的多卡配方跑通训练后，你能说出哪几个 token 改变了梯度吗？在这里，你会在笔记本 CPU 上用小张量从头写出每个损失函数、掩码、KL 估计量和信用分配更新，再用测试核对数值与梯度。
-
-| 维度 | 直接跑大型 RL 框架（如 `trl` / `verl`） | Hello Post-Training |
+| 从一个问题开始 | 读原理 | 动手验证 |
 | :--- | :--- | :--- |
-| **硬件门槛** | 通常需要多卡 GPU、模型权重与数据集 | **纯 CPU**，0 权重下载，全套测试 < 1 秒 |
-| **理解深度** | 封装层次多，容易把裁剪、掩码和 KL 当成黑盒超参 | **纯 PyTorch 手撕 38 题**，精确到每个 token 的梯度流 |
-| **排错反馈** | 训练跑几小时才发现奖励崩了，难定位原因 | **188 个单元测试 + 4 个对比 Demo**，直击边界与数值坑 |
-| **理论衔接** | 论文公式与工程代码常常脱节 | **29 章 + 附录 A 中英双语教程**，每章直连对应代码题 |
-
-会用 PyTorch 张量和 `backward()` 就能开始。**无需 GPU、模型权重或数据集。**
+| 为什么短回答的每个 token 分到更多梯度？ | [GRPO 与 DAPO](#ch-10) | [比较多种目标函数](examples/02_rlvr_compare.py) |
+| 如何拆分批次而不改变梯度？ | [PPO](#ch-7) | [实现梯度累积](exercises/11_ppo_step.py) |
+| 工具调用中，哪些 token 应该参与训练？ | [观测掩码](#ch-18) | [检查动作掩码](examples/03_agentic_mask_effect.py) |
+| 为什么通过验证的回答更多，Pass@1 反而更低？ | [搜索与蒸馏](#ch-28) | [观察验证器误判的影响](examples/04_search_distill_loop.py) |
 
 > **先猜一道题：** 模型回答了两道题，每题答两次。第一题得了 9 分和 9 分，第二题得了 0 分和 2 分。在 GRPO 中，哪个回答的组内优势最大？
 
@@ -94,7 +90,7 @@ POSTTRAINLAB_TARGET=reference bash run-test 1
 
 </details>
 
-**纯 CPU 对比演示（每项 < 1 秒，见 [examples/README.md](examples/README.md)）**
+**纯 CPU 对比演示（见 [examples/README.md](examples/README.md)）**
 
 ```bash
 .venv/bin/python examples/02_rlvr_compare.py

@@ -26,6 +26,21 @@ class TrainingStepTests(unittest.TestCase):
                               verify, torch.Generator().manual_seed(7),
                               max_new_tokens=kwargs.pop("max_new_tokens", 1), **kwargs)
 
+    def test_active_rows_and_disabled_kl(self):
+        self.prompts = torch.tensor([[1], [2]])
+        self.actor.weight.data[1, 0] = 100
+        self.actor.weight.data[2, 1] = 100
+        sizes = []
+        def record(_, inputs):
+            if not torch.is_grad_enabled():
+                sizes.append(len(inputs[0]))
+        self.actor.register_forward_pre_hook(record)
+        self.ref.register_forward_pre_hook(lambda *_: self.fail("KL disabled"))
+        batch = self.run_step(lambda *_: torch.ones(2), max_new_tokens=4, beta=0., entropy_coef=0.)
+        self.assertEqual(sizes, [2, 1])
+        self.assertEqual(batch["ids"].tolist(), [[0, 0, 0, 0], [1, 0, 0, 0]])
+        torch.testing.assert_close(batch["rewards"], torch.tensor([[1., 0., 0., 0.], [0., 1., 0., 0.]]))
+
     def test_one_rollout_two_updates_and_frozen_reference(self):
         # Make a nonterminal first action and an EOS at the second step certain.
         with torch.no_grad():
@@ -144,3 +159,25 @@ class TrainingStepTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.run_step(lambda *_: torch.tensor([float("inf")]))
         self.assertFalse(self.actor.weight.count_nonzero())
+
+    def test_padded_ppo_accumulates_valid_token_sums(self):
+        from _causal import CachedLM
+
+        class Critic(torch.nn.Embedding):
+            def forward(self, ids, *, attention_mask):
+                return super().forward(ids) * attention_mask.unsqueeze(-1)
+
+        self.prompts = torch.tensor([[2, 1], [1, 2]])
+        attention = torch.tensor([[False, True], [True, True]])
+        outputs = []
+        for micro in (None, 1):
+            self.actor, self.ref = CachedLM(), CachedLM()
+            self.critic = Critic(3, 1)
+            self.critic.weight.data.zero_()
+            self.opt = torch.optim.SGD([self.actor.table, self.critic.weight], lr=.2)
+            out = self.run_step(lambda *_: torch.tensor([1., -1.]), max_new_tokens=3,
+                                attention_mask=attention, use_cache=True, micro_batch_size=micro)
+            self.assertEqual(out["mask"].sum(1).tolist(), [1, 2])
+            self.assertEqual(self.actor.calls[1][1].tolist(), [1])
+            outputs.append((out["losses"], self.critic.weight.detach()))
+        torch.testing.assert_close(*outputs)

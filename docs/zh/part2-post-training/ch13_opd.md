@@ -25,16 +25,16 @@ reward-to-go      -1.5         0           -1.5       +0.5
 
 ### 两种期望
 
-固定提示 $x$，记学生为 $p=\pi_\theta$，老师为 $q$，$h_t=(x,y_{<t})$。自回归分解 $p(y\mid x)=\prod_t p(y_t\mid h_t)$ 对老师同样成立。于是：
+固定提示 $x$，记学生为 $p=\pi_\theta$，老师为 $q$，$h_t=(x,y_{\lt t})$。自回归分解 $p(y\mid x)=\prod_t p(y_t\mid h_t)$ 对老师同样成立。于是：
 
-$$
+```math
 D_{\mathrm{KL}}(q \parallel p)=C_q-\mathbb{E}_{y\sim q}\sum_t\log p(y_t\mid h_t),
-$$
+```
 
-$$
+```math
 J=-D_{\mathrm{KL}}(p \parallel q)=\mathbb{E}_{y\sim p}\sum_t r_t,\qquad
 r_t=\log q(y_t\mid h_t)-\log p(y_t\mid h_t).
-$$
+```
 
 第一式的常数与学生无关，最小化它就是老师样本上的 SFT。Forward KL 倾向覆盖老师的模式：漏掉老师赋正概率的答案，损失可趋于无穷。第二式最大化负 Reverse KL，学生把概率放在老师几乎排除的答案上代价很大；容量有限时可以集中模仿少数模式。最后再对提示池取平均。
 
@@ -42,30 +42,30 @@ $$
 
 记 $S_t=\nabla_\theta\log p(y_t\mid h_t)$。对 $\sum_y p(y)\log(q(y)/p(y))$ 用乘积法则。冻结老师后，括号内部的导数项在期望中消掉：
 
-$$
+```math
 -\sum_y p(y)\nabla_\theta\log p(y)
 =-\nabla_\theta\sum_y p(y)=0.
-$$
+```
 
-剩下的是采样分布的导数。代入 $\nabla_\theta p(y)=p(y)\sum_t S_t$ 得到 $\sum_{t,u}\mathbb{E}[S_t r_u]$。当 $u<t$，给定前缀后 $r_u$ 已确定，未来续写的条件概率求和为 1，而
+剩下的是采样分布的导数。代入 $\nabla_\theta p(y)=p(y)\sum_t S_t$ 得到 $\sum_{t,u}\mathbb{E}[S_t r_u]$。当 $u\lt t$，给定前缀后 $r_u$ 已确定，未来续写的条件概率求和为 1，而
 
-$$
+```math
 \mathbb{E}[S_t\mid h_t]=\sum_v\nabla_\theta p(v\mid h_t)=0.
-$$
+```
 
 所以只能删去过去，不能删去未来。当前动作会改变未来前缀：
 
-$$
+```math
 \nabla_\theta J=\mathbb{E}_ {y\sim p}\left[\sum_t S_t\sum_{u=t}^{|y|}r_u\right].
-$$
+```
 
 若改为固定旧学生前缀分布 $d_{\mathrm{old}}$，只最大化下一步的负 KL，同样的归一化证明只在词表内做一次：
 
-$$
+```math
 \nabla_\theta\mathbb{E}_ {h_t\sim d_{\mathrm{old}}}
 [-D_{\mathrm{KL}}(p(\cdot\mid h_t) \parallel q(\cdot\mid h_t))]
 =\mathbb{E}_ {h_t\sim d_{\mathrm{old}},\thinspace y_t\sim p}[S_t r_t].
-$$
+```
 
 PPO 即便固定前缀，也能用精确优势携带未来影响。这里主动换成了即时差值。全词表求和消除给定前缀的抽样噪声，刷新 rollout 改变覆盖范围，两者都补不回未来项。
 
@@ -79,7 +79,7 @@ credit = local  or  centered_outcome[:, None] + weight * local
 maximize masked PPO, DAPO or CISPO gain with this credit
 ```
 
-结果型 GRPO 给整条回答同一优势，OPD 则指出具体分歧。也可用冻结的学生副本做 Context Self-Distillation：仅老师看到参考解或报错 $c$，用 $\log q(y_t\mid x,c,y_{<t})$ 打分，学生仍只看正常输入。
+结果型 GRPO 给整条回答同一优势，OPD 则指出具体分歧。也可用冻结的学生副本做 Context Self-Distillation：仅老师看到参考解或报错 $c$，用 $\log q(y_t\mid x,c,y_{\lt t})$ 打分，学生仍只看正常输入。
 
 ## 4. 常见陷阱与工程洞察
 
@@ -97,9 +97,11 @@ maximize masked PPO, DAPO or CISPO gain with this credit
 练习 25 的 `mask` 为 `[B,T]`，只在动作上计入损失或信用。
 
 - `opd_reverse_kl`：对齐 `[B,T,V]` logits，冻结老师。有 `ids` 时对有效位置平均 `exp(s - s.detach()) * (s - t).detach()`；无 ids 时逐前缀精确求 $\sum_v p_v(\log p_v-\log q_v)$ 再平均。
-- `opd_token_advantages` 返回老师减旧学生；`opd_sequence_advantages` 反向累加，观察处输出零但不断链。`mopd_token_advantages` 按行选老师后取局部差值。`hybrid_advantages` 将已中心化的 `[B]` 结果广播后加上加权局部项。四者都返回脱图的 `[B,T]`，非动作清零。
-- `opd_step` 独立完成一次局部更新，不导入练习 25。要求 T 至少为 1、温度有限且为正。无梯度采样，每步所有行用指定 generator 做 `torch.multinomial`，保留 EOS 0，屏蔽其后位置。用完整提示和回答一次可导重放，取 `P-1+t` 预测从 0 开始的第 t 个 token。老师在相同前缀上用 `no_grad`；仅学生采样和重放除以温度。
-- 用 FP32 算概率、分数和损失。固定 `A = t - s.detach()`，最小化有效位置的 `-exp(s - s.detach()) * A` 均值。先清梯度再反传、更新，返回脱图的 `(ids, mask, loss)`，前两项为 `[B,T]`，标量为更新前的损失。
+- `opd_token_advantages` 返回老师减旧学生；`opd_sequence_advantages` 反向累加，观察处输出零但不断链。`mopd_token_advantages` 先按教师分组打分，再按原行序取局部差值。`hybrid_advantages` 将已中心化的 `[B]` 结果广播后加上加权局部项。四者都返回脱图的 `[B,T]`，非动作清零。
+- `opd_step` 独立完成一次局部更新，不导入练习 25。要求 T 至少为 1、温度有限且为正。无梯度采样，用指定 generator 调用 `torch.multinomial`。每步按原顺序仅对未结束行前向并抽样，全部结束即停。保留首个 EOS 0，其后补零至 `T`，填充位置的 mask 为假。用完整提示和回答一次可导重放，取 `P-1+t` 预测从 0 开始的第 t 个 token。老师在相同前缀上用 `no_grad`；仅学生采样和重放除以温度。
+- 用 FP32 算概率、分数和损失。默认固定 `A = t - s.detach()`，最小化有效位置的 `-exp(s - s.detach()) * A` 均值。先清梯度再反传、更新，返回脱图的 `(ids, mask, loss)`，前两项为 `[B,T]`，标量为更新前的损失。
+
+26 支持左填充和缓存生成。设 `use_rollout_log_probs=True` 时，旧值 `old` 取自实际采样；默认取 `s.detach()`。两种模式都用 `A=t-old` 和 `exp(s-old)`。只有生成与回放分布一致时两种写法才等价。
 
 ```bash
 POSTTRAINLAB_TARGET=exercises bash run-test 25

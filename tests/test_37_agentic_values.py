@@ -39,3 +39,17 @@ class AgenticValueTests(unittest.TestCase):
         torch.testing.assert_close(targets, torch.tensor([[1., 2.]]))
         self.assertFalse(actor.requires_grad)
         self.assertFalse(targets.requires_grad)
+
+    def test_extract_before_actions_and_after_final_observation(self):
+        def critic(ids, *, attention_mask):
+            self.assertFalse(torch.is_grad_enabled())
+            return ids.float().unsqueeze(-1)
+
+        batch = dict(input_ids=torch.tensor([[8, 1, 2, 4, 5, 1, 6], [9, 2, 3, 4, 0, 0, 0]]),
+                     attention_mask=torch.arange(7) < torch.tensor([[7], [4]]),
+                     action_mask=torch.tensor([[0, 1, 1, 0, 0, 1, 0], [0, 1, 0, 0, 0, 0, 0]]).bool(),
+                     turn_mask=torch.tensor([[True, True], [True, False]]),
+                     terminated=torch.tensor([True, False]), truncated=torch.tensor([False, True]))
+        values, next_values = topic.extract_turn_values(critic, batch)
+        self.assertEqual(values.tolist(), [[8., 5.], [9., 0.]])
+        self.assertEqual(next_values.tolist(), [[5., 0.], [4., 0.]])

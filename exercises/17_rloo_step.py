@@ -16,19 +16,18 @@ import torch
 
 
 def rloo_step(actor, optimizer, prompt_ids, verify, generator, *,
-              group_size, max_new_tokens, temperature=1.):
+              group_size, max_new_tokens, temperature=1.,
+              attention_mask=None, use_cache=False):
     """在线采样一次，只做一次 RLOO 更新。Collect one on-policy batch and take exactly one RLOO step.
 
     公式与步骤 / Formula & Steps
-        1. 按提示顺序连续复制每行 G 次，无梯度自回归采样 T 步，冻结生成时的对数概率。
-           Repeat each prompt G times in prompt-major order. Sample autoregressively
-           without gradients for T steps. Freeze selected old log-probs at generation
-           time, before any updates. 每步每行抽一次，结束后也继续抽样。
-           Draw once per row per step, even after EOS, using
+        1. 每条提示连续复制 G 次，无梯度自回归采样最多 T 步。
+           Repeat each prompt G times in prompt-major order. Sample without gradients for up to T steps.
+           每步按原顺序仅对未结束行前向并抽样，全结束即停。EOS 0 有效，其后补零且掩码为假。
+           Forward and sample only unfinished rows in original order. Stop when none remain.
+           Keep EOS 0; pad later positions to T with zeros and a false mask. Use
            torch.multinomial(probs, 1, generator=generator).
-        2. 保留首个 EOS (0)，屏蔽后续词元。评分一次，冻结采样统计量。
-           Include the first EOS (0), mask later draws. Score once and freeze
-           rollout statistics. 每个评分减去同组其他 G-1 个评分的均值，将优势广播给有效词元。
+        2. 评分一次，冻结生成时记录的旧对数概率。 / Score once and freeze generation-time log-probs. 每个评分减去同组其他 G-1 个评分的均值，将优势广播给有效词元。
            Subtract the mean score of the other G-1 responses from each score.
            Broadcast this fixed response advantage over its valid tokens.
         3. 每次更新用完整前缀批量教师强制回放，位置 P-1+t 预测回答词元 t。
@@ -39,13 +38,22 @@ def rloo_step(actor, optimizer, prompt_ids, verify, generator, *,
         4. 最小化优势乘序列对数概率的负均值，不裁剪。
            Minimize the negative mean over B*G responses of advantage times
            summed valid token log-probability, without clipping.
-           每次反向传播前清空梯度。Clear gradients before each backward.
+           每次每个 mini-batch 开始时清空梯度。Clear gradients per mini-batch.
+
+    生成与回放 / Generation and replay
+        attention_mask: 可选布尔左填充掩码 [B,P]，每行至少一个有效词元。回放拼接回答掩码。
+        If supplied, pass the left-padding mask extended with valid response positions as
+        attention_mask= to every full forward, sliced to the input width. Reject empty or gapped prompts.
+        use_cache=True 时先预填充，之后仅输入最新词元，按存活行同步缩减缓存。
+        Cached generation: prefill(ids, mask), then decode(last_ids [N,1], mask, cache)
+        return (next_logits [N,V], cache). Mask covers the whole prefix or is None.
+        On shrinkage use select_cache(cache, local_indices) before decoding. Never cache replay.
 
     参数与形状 / Args & Shapes
-        prompt_ids [B,P]：无填充提示 / unpadded prompts.
+        prompt_ids [B,P]：非空提示 / nonempty prompts.
         G = group_size (>= 2), T = max_new_tokens. generator：采样随机源 / sampling RNG.
         actor:
-        因果模型输出 / causal model outputs: logits [B*G,L,V].
+        因果模型输出 / causal model outputs: logits [N,L,V] (N = current batch size).
         optimizer 只更新 actor。The optimizer updates only the actor.
         仅调用一次 / Call verify(ids, mask) once on responses [B,G,T]
         for detached float32 scores [B,G] (评分不带梯度).
@@ -53,7 +61,7 @@ def rloo_step(actor, optimizer, prompt_ids, verify, generator, *,
     返回 / Returns
         脱离计算图的字典 / Dict of detached tensors:
         ids (仅回答 / responses only), mask (bool), old_log_probs, advantages:
-        [B,G,T]. 除 ids 外，屏蔽处清零。Zero masked entries except ids.
+        [B,G,T]. 屏蔽处清零。Zero masked entries.
         loss：更新前的标量损失。Scalar loss before the optimizer step.
 
     约束与边界 / Rules & Edge Cases

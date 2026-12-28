@@ -31,44 +31,44 @@ flowchart TD
 
 ### 1. Search-Verify-Distill：构造教师
 
-固定题目 $x$，把旧策略简记为 $\pi$。设 $R$ 为二元奖励，$p=\sum_y\pi(y)R(y)>0$。对一个通过的 $y$，按首次成功的位置求和：
+固定题目 $x$，把旧策略简记为 $\pi$。设 $R$ 为二元奖励，$p=\sum_y\pi(y)R(y)\gt 0$。对一个通过的 $y$，按首次成功的位置求和：
 
-$$
+```math
 \mathbb{P}(\text{first pass is }y)=\pi(y)\sum_{j=0}^{N-1}(1-p)^j
 =\pi(y)\frac{1-(1-p)^N}{p}.
-$$
+```
 
 除以至少成功一次的概率。尝试上限从条件分布中消失了，却**仍然决定哪些题能进入训练**：
 
-$$
+```math
 T_{\mathrm{RS}}(y\mid x)=\frac{\pi(y\mid x)\mathbf{1}[R(x,y)=1]}{p(x)},\qquad
 \mu_{\mathrm{solved}}(x)\propto\mu(x)[1-(1-p(x))^N].
-$$
+```
 
-若没有支持（$p=0$），就没有目标。仅为分析，约定这些题保持原策略。其余题因 $R^2=R$，理想条件奖励为 $p/p=1$。所以理想搜索增益为 $\mathbb{E}_\mu[(1-p)\mathbf{1}[p>0]]$。当 $p$ 极小但为正时，理想空间很大，有限预算下却几乎拿不到样本。
+若没有支持（$p=0$），就没有目标。仅为分析，约定这些题保持原策略。其余题因 $R^2=R$，理想条件奖励为 $p/p=1$。所以理想搜索增益为 $\mathbb{E}_\mu[(1-p)\mathbf{1}[p\gt 0]]$。当 $p$ 极小但为正时，理想空间很大，有限预算下却几乎拿不到样本。
 
 面对连续评分，可以用 Gibbs 重加权进行软选择。这里 $\beta$ 是**逆温度**：
 
-$$
+```math
 T_\beta(y)=\frac{\pi(y)e^{\beta R(y)}}{Z(\beta)},\qquad
 Z(\beta)=\sum_y\pi(y)e^{\beta R(y)}.
-$$
+```
 
-取零时得到 $\pi$。二元奖励下通过的概率质量为 $pe^\beta/(1-p+pe^\beta)$，故 $p>0$ 时让 $\beta$ 趋于无穷就得到拒绝采样分布。对归一化因子求两次导数，就能看出奖励为何不降：
+取零时得到 $\pi$。二元奖励下通过的概率质量为 $pe^\beta/(1-p+pe^\beta)$，故 $p\gt 0$ 时让 $\beta$ 趋于无穷就得到拒绝采样分布。对归一化因子求两次导数，就能看出奖励为何不降：
 
-$$
+```math
 \mathbb{E}_ {T_\beta}R=\frac{Z'}{Z},\qquad
 \frac{d}{d\beta}\frac{Z'}{Z}=\frac{Z''}{Z}-\left(\frac{Z'}{Z}\right)^2
 =\mathrm{Var}_ {T_\beta}(R)\ge 0.
-$$
+```
 
-再把 $\log(T_\beta/\pi)=\beta R-\log Z$ 分别在两个分布下取期望并相减，得到更实用的恒等式。对 $\beta>0$：
+再把 $\log(T_\beta/\pi)=\beta R-\log Z$ 分别在两个分布下取期望并相减，得到更实用的恒等式。对 $\beta\gt 0$：
 
-$$
+```math
 \mathbb{E}_ {T_\beta}R-\mathbb{E}_ {\pi} R
 =\frac{D_{\mathrm{KL}}(T_\beta \parallel \pi)+D_{\mathrm{KL}}(\pi \parallel T_\beta)}{\beta}
 \ge\frac{D_{\mathrm{KL}}(T_\beta \parallel \pi)}{\beta}.
-$$
+```
 
 这里保证的是搜索所用的奖励。Best-of-N 和树搜索也会改变目标分布，却不一定服从这个 Gibbs 公式。
 
@@ -76,41 +76,41 @@ $$
 
 固定搜索教师 $T$，在策略族 $\Pi$ 中选择 $q\in\Pi$，最小化：
 
-$$
+```math
 \mathbb{E}_ {\mu} D_{\mathrm{KL}}(T \parallel q)
 =\mathbb{E}_ {\mu}\sum_y T(y\mid x)\log T(y\mid x)
 -\mathbb{E}_{\mu,T}\log q(y\mid x).
-$$
+```
 
 第一项是教师负熵，不随 $q$ 变化。因此在验证样本上做最大似然（RFT）就是近似前向 KL 投影。OPD 则在学生生成的前缀上查询教师；在线 RLVR 还可以利用新采到的失败轨迹。STaR 可以在给定正确答案后为失败题补推理，练习 38 没有这一步。
 
 拟合出的学生最多损失多少奖励？当 $0\le R\le1$ 时，由 $\sum_y(T-q)=0$ 可以减去常数 $1/2$，再用 Pinsker 不等式：
 
-$$
+```math
 \left|\sum_y(R-1/2)(T-q)\right|
 \le\frac{1}{2}\sum_y|T-q|
 =D_{\mathrm{TV}}(T,q)\le\sqrt{D_{\mathrm{KL}}(T \parallel q)/2}.
-$$
+```
 
 在**同一个** $\mu$ 下取平均，对凹函数平方根用 Jensen 不等式。记 $\varepsilon=\mathbb{E}_ {\mu} D_{\mathrm{KL}}(T \parallel q)$、$J(q)=\mathbb{E}_{\mu,q}R$。加减教师分数：
 
-$$
+```math
 J(q)-J(\pi)=\underbrace{J(T)-J(\pi)}_ {\Delta_{\mathrm{search}}}
 -[J(T)-J(q)]\ge\Delta_{\mathrm{search}}-\sqrt{\varepsilon/2}.
-$$
+```
 
 在这些前提下，搜索提升 0.12、残余 KL 为 0.02 nat，至少能保证提升 0.02。下界为负只表示无法判定。训练交叉熵不等于残余 KL，换评分器或换任务分布也不能直接沿用保证。
 
 ### 3. 下一轮继承的是课程、档案库，还是研究能力？
 
-自博弈中，对 $0<\hat{p}_k(x)<1$ 附近的新题验题、去重，再搜索和拟合，最后与固定题库组对比。小样本试跑零成功并不证明没有支持。验证集别丢掉旧题型。
+自博弈中，对 $0\lt \hat{p}_k(x)\lt 1$ 附近的新题验题、去重，再搜索和拟合，最后与固定题库组对比。小样本试跑零成功并不证明没有支持。验证集别丢掉旧题型。
 
 在 AlphaEvolve 式档案库里，保存三元组 $(c,s(c),d(c))$：程序、实测适应度、区分生态位的描述符。从 $\mathcal{P}_t$ 选多样的父代 $B_t$，用 $\pi(\cdot\mid B_t)$ 提议修改，只接纳正确的候选 $\mathcal{V}_t$。若评分稳定且各生态位保留精英：
 
-$$
+```math
 \mathcal{P}_ {t+1}=\mathrm{Select}(\mathcal{P}_ {t}\cup\mathcal{V}_ {t}),\qquad
 F_{t+1}^{\star}=\max\left(F_t^{\star},\max_{c\in\mathcal{V}_t}s(c)\right)\ge F_t^{\star}.
-$$
+```
 
 没有有效候选就保留旧最优。即使权重冻结也有此保证。用成功的父代与修改配对来训练，是另一项干预。
 
@@ -135,22 +135,24 @@ $$
 
 主练习38 · [38_search_distill.py](../../../exercises/38_search_distill.py) · [测试](../../../tests/test_38_search_distill.py) · [参考实现](../../../reference/38_search_distill.py)
 
+38c `sequence_distill_round` 将类别搜索换成自回归生成。每题采 `k` 条回答，仅将通过验证的完整回答送入 SFT。依次按回答内词元、题内成功样本、成功题目平均。覆盖率分母仍为全部训练题；留出集独立评估。
+
 ```bash
 POSTTRAINLAB_TARGET=exercises bash run-test 38
 POSTTRAINLAB_TARGET=reference bash run-test 38
 ```
 
-实现 `verified_loss` 时，令 $a_{ij}$ 为布尔通过掩码，$n_i=\sum_j a_{ij}$，$I=\lbrace i:n_i>0\rbrace$。用 `[B,k]` 的 ID 从 `[B,V]` 中取对数概率。保留重复样本：第一题通过三次，第二题通过一次，四个权重分别为 $1/6,1/6,1/6,1/2$。
+实现 `verified_loss` 时，令 $a_{ij}$ 为布尔通过掩码，$n_i=\sum_j a_{ij}$，$I=\lbrace i:n_i\gt 0\rbrace$。用 `[B,k]` 的 ID 从 `[B,V]` 中取对数概率。保留重复样本：第一题通过三次，第二题通过一次，四个权重分别为 $1/6,1/6,1/6,1/2$。
 
-$$
+```math
 L=-\frac{1}{|I|}\sum_{i\in I}\frac{1}{n_i}\sum_j a_{ij}\log q_\theta(y_{ij}\mid x_i).
-$$
+```
 
 只有 logits 接收梯度。若 $I$ 为空，返回可微的零。`search_distill_round` 的流程如下：
 
 1. 拒绝划分重叠、任一集合为空或 `k < 1`。清掉旧梯度。逐行累加留出题正确答案的概率再平均，得到精确 Held-Out Pass@1。
 2. 在 `no_grad` 下用 `torch.multinomial`、`replacement=True` 和传入的随机生成器对训练题采样。仅查询训练行的 `verifier`。
-3. 有通过样本才对固定候选重算带梯度的训练 logits，更新一次。否则跳过更新，报告标量零损失。返回脱离计算图的 `candidates`、`accepted`、`loss`、`coverage`、`before`、`after`。
+3. 先用 `accepted.any(1)` 筛出至少通过一次的题，只对这些题重算带梯度的 logits，用对应的固定候选和判定更新一次。若没有题通过，跳过更新，报告标量零损失。返回脱离计算图的 `candidates`、`accepted`、`loss`、`coverage`、`before`、`after`。候选、判定和覆盖率仍按原训练批次报告。
 
 **自测**
 

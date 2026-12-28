@@ -56,14 +56,22 @@ def signature(fn):
 
 class ContractTests(unittest.TestCase):
     def test_markdown_github_math_safety(self):
-        paths = [ROOT / name for name in ("README.md", "README_EN.md", "examples/README.md")]
-        paths.extend(sorted((ROOT / "docs").rglob("*.md")))
+        paths = list(ROOT.glob("*.md"))
+        for directory in ("docs", "examples"):
+            paths.extend((ROOT / directory).rglob("*.md"))
         forbidden = re.compile(
             r"\\(?:operatorname|tfrac|pitheta|piold|piref|Buffer|Expect|gradtheta|Ret|Traj|"
             r"given|cref|eqref|Vpi|Qpi|Api|Bellman|Ind|sg)(?![a-zA-Z])"
         )
 
         def check_math(tex):
+            # A raw prefix like y_{<i} can be truncated before MathJax sees it.
+            self.assertNotRegex(tex, r"[<>]", location)
+            depth = 0
+            for brace in re.findall(r"(?<!\\)[{}]", tex):
+                depth += 1 if brace == "{" else -1
+                self.assertGreaterEqual(depth, 0, location)
+            self.assertEqual(depth, 0, location)
             self.assertNotIn("*", tex)
             self.assertNotRegex(tex, r"\\frac(?!\{)")
             # Locate the denominator even when the numerator contains nested groups.
@@ -87,24 +95,28 @@ class ContractTests(unittest.TestCase):
                 in_code = False
                 for i, line in enumerate(lines):
                     location = f"{path.name}:{i + 1}"
+                    if display is not None:
+                        if line == "```":
+                            self.assertTrue(i + 1 == len(lines) or not lines[i + 1].strip(), location)
+                            tex = "\n".join(lines[display + 1:i])
+                            self.assertTrue(tex.strip(), location)
+                            self.assertNotRegex(tex, forbidden, location)
+                            self.assertNotIn("$", tex, location)
+                            check_math(tex)
+                            display = None
+                        continue
+                    if not in_code and line == "```math":
+                        self.assertTrue(i == 0 or not lines[i - 1].strip(), location)
+                        display = i
+                        continue
                     if line.startswith("```"):
                         in_code = not in_code
                         continue
                     if in_code:
                         continue
                     self.assertNotRegex(line, forbidden, location)
-                    if "$$" in line:
-                        self.assertEqual(line, "$$", location)
-                        if display is None:
-                            self.assertTrue(i == 0 or not lines[i - 1].strip(), location)
-                            display = i
-                        else:
-                            self.assertTrue(i + 1 == len(lines) or not lines[i + 1].strip(), location)
-                            tex = "\n".join(lines[display + 1:i])
-                            self.assertTrue(tex.strip(), location)
-                            check_math(tex)
-                            display = None
-                    elif display is None and "$" in line:
+                    self.assertNotIn("$$", line, location)
+                    if "$" in line:
                         parts = line.split("$")
                         self.assertEqual(len(parts) % 2, 1, location)
                         for tex in parts[1::2]:
@@ -113,6 +125,7 @@ class ContractTests(unittest.TestCase):
                                 self.assertNotIn("|", tex, location)
                             check_math(tex)
                 self.assertIsNone(display, "Unclosed display math")
+                self.assertFalse(in_code, "Unclosed code fence")
 
     def test_topic_inventory_and_readme_order(self):
         topics = sorted(p.name for p in (ROOT / "exercises").glob("[0-9]*.py"))

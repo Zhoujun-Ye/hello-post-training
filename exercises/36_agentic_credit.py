@@ -91,3 +91,14 @@ def tree_grpo_advantages(returns: Tensor, mask: Tensor, std_eps: float = 1e-6) -
         题目内汇总所有有效轨迹，不是树均值。 / Pool valid trajectories, not tree means, per prompt.
     """
     raise NotImplementedError("TODO 36c: intra-tree plus inter-tree credit")
+
+
+def sample_tree(prefix, expand, evaluate, generator, max_depth):
+    """从共同前缀采样分支，按根边汇总。 / Sample a finite tree and score its root edges.
+    expand(prefix_tuple, generator) returns ordered distinct next IDs, empty at a leaf.
+    Visit depth-first under no_grad. At max_depth new tokens or a leaf, call evaluate(tuple)
+    once. Do not expand beyond the budget. Require positive depth and at least one root child.
+    按根子节点分行，叶子不足补零。 / Return root child IDs [K], float32 leaf returns
+    and bool mask [K,S] padded with zeros, and tree_branch_advantages [K].
+    """
+    raise NotImplementedError("TODO 36d: sample_tree")

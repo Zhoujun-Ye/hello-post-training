@@ -26,10 +26,10 @@ Treat those rates as estimates. Before the draw, success probability is $0.75(0.
 
 A Markov Decision Process (MDP) is $\mathcal{M}=(\mathcal{S},\mathcal{A},P,r,\gamma)$. At step $t$, a stationary policy samples $A_t$ from $\pi(\cdot\mid S_t)$ over the action space $\mathcal{A}$. The environment returns a scalar $R_{t+1}$ and a new state in $\mathcal{S}$. For the pre-action history $H_t$ ending in $S_t$, the state summarizes everything needed to predict the transition:
 
-$$
+```math
 \mathbb{P}(S_{t+1}=s'\mid H_t,A_t)=P(s'\mid S_t,A_t),
 \qquad r(s,a)=\mathbb{E}[R_{t+1}\mid S_t=s,A_t=a].
-$$
+```
 
 The initial distribution $\rho_0$ and policy turn this contract into a rollout. For a language model, $x\sim\mathcal{D}$ is the prompt, the state is the entire current text, and the action space is the vocabulary $\mathcal{V}$. A reward model (RLHF) or verifier (RLVR) can score the completed text. Intermediate rewards are often zero or include a KL penalty.
 
@@ -52,53 +52,53 @@ Treat the entire response as one action instead and the same interaction becomes
 
 For the state-action path $\tau=(S_0,A_0,\ldots,A_{T-1},S_T)$, marginalize out rewards. The chain rule alternates action and transition factors. The policy and Markov assumptions then remove earlier history:
 
-$$
+```math
 p_\pi(\tau)=\rho_0(S_0)\prod_{t=0}^{T-1}
 \mathbb{P}(A_t\mid H_t)\mathbb{P}(S_{t+1}\mid H_t,A_t)
-$$
+```
 
-$$
+```math
 =\rho_0(S_0)\prod_{t=0}^{T-1}\pi(A_t\mid S_t)P(S_{t+1}\mid S_t,A_t).
-$$
+```
 
-Each valid append has probability one **given the token**. Number tokens from 1, so $A_{i-1}=y_i$ and the pre-token state is $S_{i-1}=(x,y_{<i})$. Only the policy factors depend on model weights, the key to Chapter 03.
+Each valid append has probability one **given the token**. Number tokens from 1, so $A_{i-1}=y_i$ and the pre-token state is $S_{i-1}=(x,y_{\lt i})$. Only the policy factors depend on model weights, the key to Chapter 03.
 
-$$
-p_\theta(x,y)=\rho_0(x)\prod_{i=1}^T\pi_\theta(y_i\mid x,y_{<i}).
-$$
+```math
+p_\theta(x,y)=\rho_0(x)\prod_{i=1}^T\pi_\theta(y_i\mid x,y_{\lt i}).
+```
 
 ### Reward, return and value
 
 The Discount Factor $\gamma\in[0,1]$ sets the exchange rate between now and one step later. The return starts with the reward **after** the current action. For rewards $(0,0,1)$ and $\gamma=0.9$, the returns are $(0.81,0.9,1)$.
 
-$$
+```math
 G_t=\sum_{k=0}^{T-t-1}\gamma^k R_{t+k+1}.
-$$
+```
 
-With $|R_k|\le R_{\max}$, a geometric bound guarantees absolute convergence on an infinite horizon for $\gamma<1$:
+With $|R_k|\le R_{\max}$, a geometric bound guarantees absolute convergence on an infinite horizon for $\gamma\lt 1$:
 
-$$
+```math
 |G_t|\le\sum_{k=0}^\infty\gamma^k |R_{t+k+1}|
 \le R_{\max}\lim_{N\to\infty}\frac{1-\gamma^N}{1-\gamma}
 =\frac{R_{\max}}{1-\gamma}.
-$$
+```
 
 For $T\le T_{\max}$, even at $\gamma=1$ the bound is $(T_{\max}-t)R_{\max}$. Now average over possible futures, first before and then after fixing the action:
 
-$$
+```math
 V^\pi(s)=\mathbb{E}_ {\pi}[G_t\mid S_t=s],\qquad
 Q^\pi(s,a)=\mathbb{E}_\pi[G_t\mid S_t=s,A_t=a].
-$$
+```
 
 Conditioning first on the action and then averaging over it (the tower property) recovers the pre-action prediction. Subtract that prediction to get Advantage:
 
-$$
+```math
 V^\pi(s)=\sum_a\pi(a\mid s)Q^\pi(s,a),\qquad A^\pi(s,a)=Q^\pi(s,a)-V^\pi(s).
-$$
+```
 
-$$
+```math
 \sum_a\pi(a\mid s)A^\pi(s,a)=V^\pi(s)-V^\pi(s)\sum_a\pi(a\mid s)=0.
-$$
+```
 
 That explains the unequal gains above: $0.75(0.1)+0.25(-0.3)=0$. Centering compares decisions on the same question, not the raw pass rates of easy and hard questions.
 

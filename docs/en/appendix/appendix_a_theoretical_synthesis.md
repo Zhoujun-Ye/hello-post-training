@@ -53,30 +53,30 @@ Read the next two tables together. $G$ counts trajectories, $L_i$ counts actions
 
 For fixed reward and environment dynamics, differentiate the trajectory probability via $\nabla P_\theta=P_\theta\nabla\log P_\theta$. Only policy factors contribute to the log derivative. With history $h_{i,t}$ including observations, define $g_{i,t}=\nabla_\theta\log\pi_\theta(z_{i,t}\mid h_{i,t})$. The sampled actor ascent direction is
 
-$$
+```math
 \hat{g}(\theta)=\sum_{i=1}^G\sum_{t=1}^{|z_i|}
 m_{i,t}\thinspace w_{i,t}(\theta)\thinspace\hat{A}_ {i,t}\thinspace g_{i,t}.
-$$
+```
 
 This is **already a gradient**, excluding critic losses, separate regularizers and full-vocabulary distillation. $m=1$ on assistant actions, zero on prompts and tool outputs. Mask the score, not the context. A local loss reproducing the direction under gradient descent is $-\sum m\thinspace\mathrm{sg}[w\hat{A}]\log\pi_\theta$, where $\mathrm{sg}$ means Stop-Gradient. Do not apply that detach to the live ratio in a PPO objective before deriving its gradient.
 
 **Credit.** At a fixed state $\mathbb{E}_\pi g=\nabla\sum_a\pi(a)=0$, so subtracting an action-independent baseline preserves the mean, though a poor baseline can raise variance. GAE uses
 
-$$
+```math
 \delta_t=R_t+\gamma V_\phi(s_{t+1})-V_\phi(s_t),\qquad
 \hat{A}_ {t}=\sum_{j\ge0}(\gamma\lambda)^j\delta_{t+j}.
-$$
+```
 
 At $\lambda=1$ the intermediate values telescope, leaving the return minus the baseline at a true terminal with zero bootstrap. Smaller $\lambda$ leaves intermediate critic errors. For independent siblings, $D_i=\frac{G-1}{G}(R_i-\bar{R}_{-i})$ exactly. Inclusive centering thus shrinks the leave-one-out signal uniformly for fixed $G$; dividing by group standard deviation adds a **sample-dependent** scale.
 
 ### B. Importance Ratio and the clipping gate
 
-$$
+```math
 r_{i,t}=\frac{\pi_\theta(z_{i,t}\mid h_{i,t})}{\pi_{\mathrm{old}}(z_{i,t}\mid h_{i,t})},\qquad
 s_i=\exp\left(\frac{1}{L_i}\sum_t m_{i,t}\log r_{i,t}\right).
-$$
+```
 
-For fixed $A$ and bounds $l=1-\epsilon_{\mathrm{low}},h=1+\epsilon_{\mathrm{high}}$, maximize $\min(rA,\mathrm{clip}(r,l,h)A)$. Since $\nabla r=rg$, its gradient away from the kinks is $rC(r)Ag$. The gate closes only for $(A>0,r>h)$ or $(A<0,r<l)$.
+For fixed $A$ and bounds $l=1-\epsilon_{\mathrm{low}},h=1+\epsilon_{\mathrm{high}}$, maximize $\min(rA,\mathrm{clip}(r,l,h)A)$. Since $\nabla r=rg$, its gradient away from the kinks is $rC(r)Ag$. The gate closes only for $(A\gt 0,r\gt h)$ or $(A\lt 0,r\lt l)$.
 
 | $r=1.4$, bounds $[0.8,1.2]$ | PPO coefficient before reduction | CISPO coefficient before reduction |
 |---|---|---|
@@ -101,26 +101,26 @@ The first two rows differentiate the exact divergences. The last three average d
 
 **Derive the first two rows.** In $F=\sum q\log q-\sum q\log p$, the first term is constant. In $B=\sum p d$, the product rule gives
 
-$$
+```math
 \nabla F=-\sum_y q(y)g(y),\qquad
 \nabla B=\sum_y p(y)d(y)g(y)+\sum_y p(y)g(y)=\mathbb{E}_p[dg].
-$$
+```
 
 Forward KL penalizes missing target mass (SFT, RFT); reverse KL penalizes putting mass where the target is tiny (RLHF regularization, OPD). With unrestricted capacity both minimize at $p=q$. Coverage and mode seeking describe pressures under constraints, not guarantees about Pass@k.
 
 **Why the last row flips direction.** Since $\log u\le u-1$, $k_3\ge0$. Since $\mathbb{E}_p u=\sum q=1$, its expected value is $B$. But $\nabla u=-ug$ and $\nabla d=g$, so
 
-$$
+```math
 \nabla\sum_y\mathrm{sg}[p(y)]k_3(y)
 =\mathbb{E}_p[(1-u)g]=\mathbb{E}_p g-\mathbb{E}_q g=\nabla F.
-$$
+```
 
 Remove the detach and the missing score term $\mathbb{E}_p[k_3 g]$ returns, restoring $\nabla B$. Alternatively, put $\log q-\log p$ into a frozen reward and negate the ascent surrogate for minimization:
 
-$$
+```math
 L_{\mathrm{reward}}=-\sum_y\mathrm{sg}[p(y)]\mathrm{sg}[-d(y)]\log p(y),
 \qquad \nabla L_{\mathrm{reward}}=\mathbb{E}_p[dg]=\nabla B.
-$$
+```
 
 Its scalar need not equal $B$. For $p=(0.8,0.2)$ and $q=(0.5,0.5)$, the first-logit forward gradient is $p_1-q_1=0.3$; the reverse gradient is $0.8\cdot0.2\log4\approx0.222$. Direct fixed-sample $k_3$ gives the first, reward shaping the second.
 
@@ -148,7 +148,7 @@ Enumerate all tokens in `[B,V]` with finite moderate logits. Use log-softmax, su
 
 In `reward_kl_surrogate`, freeze both sampling weights and rewards, leaving only the final log probability live. Use `torch.autograd.grad` on fresh graphs to check three equalities: $k_3$ value vs reverse, $k_3$ gradient vs forward, reward-loss gradient vs reverse. Use unequal distributions; at equality all gradients vanish and a broken implementation can look right.
 
-1. At $r=0.6$, $A>0$ and bounds $[0.8,1.2]$, why does PPO still update the token? Which weight does CISPO use?
+1. At $r=0.6$, $A\gt 0$ and bounds $[0.8,1.2]$, why does PPO still update the token? Which weight does CISPO use?
 2. Why can finite differences that recompute the sampling weights disagree with autograd on detached $k_3$? Which weights must stay numerically fixed during the perturbation?
 
 ## 6. Further Reading & Navigation

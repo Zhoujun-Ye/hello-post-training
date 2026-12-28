@@ -104,3 +104,27 @@ def split_actor_critic_targets(rewards, values, next_values, terminated, truncat
     # The critic uses the full trace regardless of the actor's lambda.
     _, critic_targets = turn_gae(*inputs, lam=1.)
     return actor_advantages, critic_targets
+
+
+def extract_turn_values(critic, batch):
+    """从练习 31 的轨迹提取轮次边界价值。 / Read pre-action and post-observation values.
+    critic(ids, attention_mask=...) returns [B,L,1] causal prefix values. Call once under no_grad.
+    第 t 轮取动作前一个位置和本轮观测最后一个位置；终止后置零，截断保留自举值。
+    Return detached float32 (values, next_values) [B,K], zero pads and terminal next values.
+    A truncated final observation still supplies a next value.
+    """
+    with torch.no_grad():
+        attention = batch["attention_mask"]
+        predictions = critic(batch["input_ids"], attention_mask=attention)[..., 0].float()
+        values = torch.zeros_like(batch["turn_mask"], dtype=torch.float32)
+        next_values = torch.zeros_like(values)
+        for i, valid in enumerate(batch["turn_mask"]):
+            count = int(valid.sum())
+            # Each action span follows a nonempty observation or prompt.
+            actions = batch["action_mask"][i]
+            starts = (actions[1:] & ~actions[:-1]).nonzero().flatten()
+            values[i, :count] = predictions[i, starts]
+            next_values[i, :count-1] = predictions[i, starts[1:]]
+            if batch["truncated"][i]:
+                next_values[i, count-1] = predictions[i, attention[i].sum() - 1]
+        return values, next_values

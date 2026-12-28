@@ -22,40 +22,40 @@ Loss falls from $-\log 0.5$ to $-\log 0.75$. The winner is harder to sample, yet
 
 Step 1: Express reward through the policy
 
-Fix $x$ and abbreviate $q=\pi_{\mathrm{ref}}(\cdot\mid x)$. Restrict policies to its support, take $\beta>0$, and assume finite rewards and a finite partition function. Define
+Fix $x$ and abbreviate $q=\pi_{\mathrm{ref}}(\cdot\mid x)$. Restrict policies to its support, take $\beta\gt 0$, and assume finite rewards and a finite partition function. Define
 
-$$
+```math
 Z(x)=\sum_y q(y)e^{r(x,y)/\beta},\qquad
 \pi^{\star}(y\mid x)=\frac{q(y)e^{r(x,y)/\beta}}{Z(x)}.
-$$
+```
 
 This normalizes by construction. Why is it the unique optimum? Move reward inside the logarithm, then substitute $Z(x)\pi^{\star}$ in the denominator:
 
-$$
+```math
 \mathbb{E}_ {\pi}[r]-\beta D_{\mathrm{KL}}(\pi \parallel q)
 =-\beta\mathbb{E}_ {\pi}\log\frac{\pi(y)}{q(y)e^{r(x,y)/\beta}}
 =\beta\log Z(x)-\beta D_{\mathrm{KL}}(\pi \parallel \pi^{\star}).
-$$
+```
 
-Apply $-\log u\ge 1-u$ with $u=\pi^{\star}/\pi$ wherever $\pi>0$. The divergence is at least $1-\sum_{y:\pi(y)>0}\pi^{\star}(y)\ge0$, with equality only for identical distributions. This gives a unique Gibbs policy per prompt. Inverting it leaves a prompt-specific offset:
+Apply $-\log u\ge 1-u$ with $u=\pi^{\star}/\pi$ wherever $\pi\gt 0$. The divergence is at least $1-\sum_{y:\pi(y)\gt 0}\pi^{\star}(y)\ge0$, with equality only for identical distributions. This gives a unique Gibbs policy per prompt. Inverting it leaves a prompt-specific offset:
 
-$$
+```math
 r(x,y)=\beta\log\frac{\pi^{\star}(y\mid x)}{\pi_{\mathrm{ref}}(y\mid x)}+\beta\log Z(x).
-$$
+```
 
 Step 2: Why not enumerate completions?
 
 Bradley-Terry assumes $P(y_w\succ y_l\mid x)=\sigma(r_w-r_l)$ with $\sigma(z)=1/(1+e^{-z})$. Both answers share $x$, so the offsets cancel. Parameterize the candidate optimal policy by $\pi_\theta$ and write
 
-$$
-u_\theta(y)=\sum_{t=1}^{|y|}\log\frac{\pi_\theta(y_t\mid x,y_{<t})}{\pi_{\mathrm{ref}}(y_t\mid x,y_{<t})},
+```math
+u_\theta(y)=\sum_{t=1}^{|y|}\log\frac{\pi_\theta(y_t\mid x,y_{\lt t})}{\pi_{\mathrm{ref}}(y_t\mid x,y_{\lt t})},
 \qquad \Delta_\theta=\beta(u_\theta(y_w)-u_\theta(y_l)).
-$$
+```
 
-$$
+```math
 \mathcal{L}_ {\mathrm{DPO}}=-\mathbb{E}_ {(x,y_w,y_l)\sim\mathcal{D}_ {\mathrm{pref}}}
 [\log\sigma(\Delta_\theta)].
-$$
+```
 
 Sum rather than average because autoregressive sequence probabilities multiply. Averaging puts answers of different lengths on different scales.
 
@@ -63,10 +63,10 @@ Step 3: Which pairs matter most?
 
 Since $\sigma'=\sigma(1-\sigma)$, we have $(-\log\sigma(z))'=-\sigma(-z)$. The dataset and reference are fixed. With $g_y=\nabla_\theta\log\pi_\theta(y\mid x)$,
 
-$$
+```math
 \nabla_\theta\mathcal{L}_ {\mathrm{DPO}}
 =-\beta\mathbb{E}[\sigma(-\Delta_\theta)(g_{y_w}-g_{y_l})].
-$$
+```
 
 Pairs ranked worse than the reference receive weight above one half; large positive margins get almost none. The example’s weight falls from 0.5 to 0.25. Winner-only SFT has neither the rejected gradient nor this measure of pair difficulty.
 
@@ -100,6 +100,8 @@ Exercise 13 takes four `[B]` sequence scores. Use stable `logsigmoid` and differ
   `dpo_loss`
 - [14_dpo_step.py](../../../exercises/14_dpo_step.py) · [Tests](../../../tests/test_14_dpo_step.py) · [Reference](../../../reference/14_dpo_step.py)
   `dpo_step`
+
+In 14, precompute `[B,2]` response log-probability sums with `cache_reference_scores`. Pass aligned `ref_scores` to `dpo_step` with `reference=None`. Shuffle cache and pairs together. Recompute after changes to reference weights, tokenization or scoring masks.
 
 From the repository root, test your implementation:
 

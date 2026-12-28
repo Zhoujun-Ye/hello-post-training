@@ -24,37 +24,37 @@ Both weighted columns average to $0.16=p(1-p)$, the exact derivative of expected
 
 ### 1. Differentiate the distribution
 
-Number tokens from 1, let $s_t=(x,y_{<t})$, and use fixed rewards with no explicit parameter dependence. For a bounded completion length and $0<\gamma\le1$, maximize
+Number tokens from 1, let $s_t=(x,y_{\lt t})$, and use fixed rewards with no explicit parameter dependence. For a bounded completion length and $0\lt \gamma\le1$, maximize
 
-$$
+```math
 J(\theta)=\mathbb{E}_ {x\sim\mathcal{D},\ y\sim\pi_\theta(\cdot\mid x)}[R(x,y)],
 \qquad R(x,y)=\sum_{k=1}^T\gamma^{k-1}r_k.
-$$
+```
 
 For a positive likelihood, $\nabla_\theta f=f\nabla_\theta\log f$. At fixed $x$, apply this identity to each completion. The log turns the product from Chapter 01 into a sum of token scores $g_t=\nabla_\theta\log\pi_\theta(y_t\mid s_t)$:
 
-$$
+```math
 \nabla_\theta\sum_y\pi_\theta(y\mid x)R(x,y)
 =\sum_y\pi_\theta(y\mid x)R(x,y)\sum_t g_t
 =\mathbb{E}\left[\sum_t\sum_k\gamma^{k-1}g_t r_k\mid x\right].
-$$
+```
 
 ### 2. Remove the past by causality
 
 At a fixed prefix the mean score vanishes by normalization:
 
-$$
+```math
 \mathbb{E}[g_t\mid s_t]=\sum_{v\in\mathcal{V}}\pi_\theta(v\mid s_t)
 \nabla_\theta\log\pi_\theta(v\mid s_t)
 =\nabla_\theta\sum_v\pi_\theta(v\mid s_t)=0.
-$$
+```
 
-For $k<t$, sum over suffixes first: their conditional probabilities add to one. The prefix already determines $r_k$, so $\mathbb{E}[g_t r_k]=\mathbb{E}[r_k\mathbb{E}[g_t\mid s_t]]=0$. These products are noisy, not necessarily zero on one path. For the surviving terms split $\gamma^{k-1}=\gamma^{t-1}\gamma^{k-t}$. Averaging over prompts yields the **token-level Policy Gradient theorem**:
+For $k\lt t$, sum over suffixes first: their conditional probabilities add to one. The prefix already determines $r_k$, so $\mathbb{E}[g_t r_k]=\mathbb{E}[r_k\mathbb{E}[g_t\mid s_t]]=0$. These products are noisy, not necessarily zero on one path. For the surviving terms split $\gamma^{k-1}=\gamma^{t-1}\gamma^{k-t}$. Averaging over prompts yields the **token-level Policy Gradient theorem**:
 
-$$
+```math
 G_t=\sum_{k=t}^T\gamma^{k-t}r_k,\qquad
 \nabla_\theta J=\mathbb{E}\left[\sum_{t=1}^T\gamma^{t-1}g_t G_t\right].
-$$
+```
 
 For rewards $(2,4)$ and $\gamma=0.5$, the returns-to-go are $(4,4)$ but the gradient weights are $(4,2)$. With only a terminal reward and $\gamma=1$, every token gets the same outcome. Each still has its own score vector.
 
@@ -64,10 +64,10 @@ A prefix-only number satisfies $\mathbb{E}[g_t b(s_t)\mid s_t]=b(s_t)\mathbb{E}[
 
 For gradient ascent $\theta\gets\theta+\alpha\hat{g}$, minimize the following surrogate on fixed on-policy samples. Stop-gradient $\mathrm{sg}$ keeps the number but blocks its derivative. Set $b=0$ for plain REINFORCE.
 
-$$
+```math
 L=-\frac{1}{B}\sum_{i=1}^B\sum_{t=1}^{T_i}\gamma^{t-1}
 \mathrm{sg}[G_{i,t}-b(s_{i,t})]\log\pi_\theta(y_{i,t}\mid s_{i,t}).
-$$
+```
 
 ```text
 repeat:
@@ -88,17 +88,17 @@ repeat:
 
 At one state and one step, put $h=g(G-b)$ and $w=\Vert g\Vert_2^2$. The trace of the conditional covariance is $\mathbb{E}[\Vert h\Vert_2^2\mid s]-\Vert\mathbb{E}[h\mid s]\Vert_2^2$. Its second term is independent of $b$. Differentiate the first:
 
-$$
+```math
 \frac{d}{db}\mathbb{E}[w(G-b)^2\mid s]
 =2b\mathbb{E}[w\mid s]-2\mathbb{E}[wG\mid s].
-$$
+```
 
 The curvature is $2\mathbb{E}[w\mid s]$. When positive, the unique minimizer and its gap from the value baseline are
 
-$$
+```math
 b^{\star}(s)=\frac{\mathbb{E}[wG\mid s]}{\mathbb{E}[w\mid s]},\qquad
 b^{\star}(s)-V^\pi(s)=\frac{\mathrm{Cov}(w,G\mid s)}{\mathbb{E}[w\mid s]}.
-$$
+```
 
 In the example the ratio is $0.032/0.16=0.2$. Large failure gradients make errors on failures expensive. Computing individual gradient norms for an LLM is costly, so a learned prefix value is a practical alternative, not a universal variance optimum.
 
@@ -106,10 +106,10 @@ In the example the ratio is $0.032/0.16=0.2$. Large failure gradients make error
 
 For $B\ge2$ independent draws from one prompt, hold the other responses fixed. Their leave-one-out (LOO) mean $\bar{R}_{-i}$ is independent of draw $i$ given the prompt, so the score argument applies. The inclusive mean instead gives
 
-$$
+```math
 R_i-\bar{R}=R_i-\frac{R_i+(B-1)\bar{R}_ {-i}}{B}
 =\frac{B-1}{B}(R_i-\bar{R}_{-i}).
-$$
+```
 
 The expected sequence gradient shrinks by that same factor. For scores of 1 and 0 the centered rewards are $\pm0.5$ instead of $\pm1$. Another cheap option is a scalar EMA: use the old baseline first, **then** update $b\gets\beta b+(1-\beta)\bar{R}$ with $\beta$ typically 0.9 to 0.999. It misses differences between prompts and positions.
 
@@ -118,21 +118,21 @@ The expected sequence gradient shrinks by that same factor. For scores of 1 and 
 > [!WARNING]
 > **Positive weight does not guarantee higher probability.** For sequence scores $g_i$ and ascent step $\eta\sum_j w_jg_j$, a first-order expansion gives the expression below. Other samples can oppose the self term through shared parameters. Even an offset that cancels in expectation changes a finite batch.
 
-$$
+```math
 \Delta\log\pi_\theta(y_i\mid x_i)\approx
 \eta w_i\Vert g_i\Vert_2^2+\eta\sum_{j\ne i}w_j g_i^\top g_j.
-$$
+```
 
 > [!WARNING]
 > Detaching the inclusive mean does not make it independent. Likewise, fitting an optimal baseline on the same observations is a diagnostic, not proof of unbiasedness.
 
 > [!NOTE]
-> Binary reward variance $p(1-p)$ peaks at pass rate 0.5. For $0<p<1$, split the sequence score $g$ by outcome to see why contrast alone is insufficient. Equal conditional means give no direction. At $p=0$ or $1$, exact centering removes every contribution; an inaccurate constant can leave noise.
+> Binary reward variance $p(1-p)$ peaks at pass rate 0.5. For $0\lt p\lt 1$, split the sequence score $g$ by outcome to see why contrast alone is insufficient. Equal conditional means give no direction. At $p=0$ or $1$, exact centering removes every contribution; an inaccurate constant can leave noise.
 
-$$
+```math
 \mathbb{E}[(R-p)g\mid x]=p(1-p)
 \left(\mathbb{E}[g\mid x,R=1]-\mathbb{E}[g\mid x,R=0]\right).
-$$
+```
 
 ## Hands-On Exercises & Self-Check
 
@@ -150,9 +150,13 @@ $$
 
 **[04_reinforce_step.py](../../../exercises/04_reinforce_step.py)** · [Tests](../../../tests/test_04_reinforce_step.py) · [Reference](../../../reference/04_reinforce_step.py)
 
-`reinforce_step` is standalone. Repeat each unpadded prompt consecutively `G` times. Without gradients, call `torch.multinomial(probs, 1, generator=generator)` for all rows on each of `T` draws, even finished rows. Keep EOS 0, mask later draws. Call `verify(ids, mask)` once on `[B,G,T]`. Broadcast raw scores without a baseline. Freeze old log probabilities; replay the full prompt and response in one differentiable forward (`P-1+t` predicts response index `t`). Divide logits by the same temperature both times; compute probabilities, scores and losses in FP32.
+`reinforce_step` is standalone. Repeat each prompt consecutively `G` times. Without gradients, call `torch.multinomial(probs, 1, generator=generator)`. At each step, run the model and sample only unfinished rows in original order. Stop when none remain. Keep the first EOS 0 and pad to `T` with zeros and a false mask. Call `verify(ids, mask)` once on `[B,G,T]`. Broadcast raw scores without a baseline. Freeze old log probabilities; replay the full prompt and response in one differentiable forward (`P-1+t` predicts response index `t`). Divide logits by the same temperature both times; compute probabilities, scores and losses in FP32.
 
-Reject invalid sizes, nonpositive or nonfinite temperature and nonfinite used scores with `ValueError` before updating. Clear gradients, backpropagate the negative response mean and step once. Return detached `ids`, boolean `mask`, `old_log_probs`, `advantages` of shape `[B,G,T]` (masked entries zero except IDs) and pre-step `losses` of shape `[1]`.
+Reject invalid sizes, nonpositive or nonfinite temperature and nonfinite used scores with `ValueError` before updating. Clear gradients, backpropagate the negative response mean and step once. Return detached `ids`, boolean `mask`, `old_log_probs`, `advantages` of shape `[B,G,T]` (masked entries zero) and pre-step `losses` of shape `[1]`.
+
+04 accepts left-padded prompts. With boolean `attention_mask` rows `[0,1,1]` and `[1,1,1]`, both last columns predict the first response token. Append the response mask and slice to replay input width. Attention includes prompts; the loss does not.
+
+With `use_cache`, call `prefill` once, then `decode` only the newest token per row with a full-prefix attention mask. If rows 1 and 3 survive and then only the second of those survives, pass `[1,3]` and then `[1]` to `select_cache`. Never reuse the generation cache in gradient replay.
 
 Run from the repository root against the learner implementations:
 

@@ -15,7 +15,17 @@ import torch
 import torch.nn.functional as F
 
 
-def dpo_step(actor, reference, optimizer, ids, mask, *, beta=.1):
+def _pair_scores(model, ids, mask):
+    flat = ids.flatten(0, 1)
+    valid = mask.flatten(0, 1)[:, 1:]
+    logits = model(flat[:, :-1]).masked_fill(~valid[..., None], 0).float()
+    lp = logits.log_softmax(-1).gather(-1, flat[:, 1:, None]).squeeze(-1)
+    # A sequence likelihood multiplies conditional probabilities, so logs add.
+    scores = lp.masked_fill(~valid, 0).sum(1).view(-1, 2)
+    return scores
+
+
+def dpo_step(actor, reference, optimizer, ids, mask, *, beta=.1, ref_scores=None):
     """对已记录的回答对执行一次 DPO 更新。Take one DPO step on recorded pairs.
 
     公式与步骤 / Formula & Steps
@@ -32,6 +42,8 @@ def dpo_step(actor, reference, optimizer, ids, mask, *, beta=.1):
     参数与形状 / Args & Shapes
         ids, mask (bool): [B,2,L]，优选在前、拒选在后。Chosen first, rejected second.
         actor, reference：因果模型 / causal models returning logits [batch,L,V].
+        ref_scores: 可选 [B,2] 缓存，传入时不调用参考模型（可为 None）。
+        Prefer detached cached scores over a reference forward. Require exact [B,2] alignment.
         beta：偏好差的缩放系数。Scale the margin comparison.
 
     返回 / Returns
@@ -51,18 +63,22 @@ def dpo_step(actor, reference, optimizer, ids, mask, *, beta=.1):
     """
     optimizer.zero_grad(set_to_none=True)
 
-    def margin(model):
-        flat = ids.flatten(0, 1)
-        valid = mask.flatten(0, 1)[:, 1:]
-        logits = model(flat[:, :-1]).masked_fill(~valid[..., None], 0).float()
-        lp = logits.log_softmax(-1).gather(-1, flat[:, 1:, None]).squeeze(-1)
-        # A sequence likelihood multiplies conditional probabilities, so logs add.
-        scores = lp.masked_fill(~valid, 0).sum(1).view(-1, 2)
-        return scores[:, 0] - scores[:, 1]
-
-    with torch.no_grad():
-        baseline = margin(reference)
-    loss = -F.logsigmoid(beta * (margin(actor) - baseline)).mean()
+    if ref_scores is None:
+        ref_scores = cache_reference_scores(reference, ids, mask)
+    if ref_scores.shape != ids.shape[:2]:
+        raise ValueError("Expected reference scores [B,2]")
+    relative = _pair_scores(actor, ids, mask) - ref_scores.detach().float()
+    loss = -F.logsigmoid(beta * (relative[:, 0] - relative[:, 1])).mean()
     loss.backward()
     optimizer.step()
     return loss.detach()
+
+
+def cache_reference_scores(reference, ids, mask):
+    """预计算冻结参考分数。 / Cache frozen reference scores.
+    无梯度评分一次，返回 [B,2] 的 FP32 回答对数概率和，顺序为优选、拒选。
+    Score once under no_grad with the same causal shift and mask as dpo_step.
+    Return detached float32 [B,2] response sums in chosen/rejected order.
+    """
+    with torch.no_grad():
+        return _pair_scores(reference, ids, mask)

@@ -33,13 +33,13 @@ A learned Compaction action such as `<fold_memory>` maps $h_k$ to $\tilde{h}_k=\
 
 In a partially observable task, history matters through what it tells us about hidden state. Write $b_h(s)=P_{\mathcal{E}}(s_k^{\mathrm{env}}=s\mid h)$ for the belief over task-relevant states, including constraints and remaining budget. A useful sufficiency criterion is
 
-$$
+```math
 D_{\mathrm{KL}}(b_{h_k} \parallel b_{\tilde{h}_ {k}})
 =\sum_s b_{h_k}(s)\log\frac{b_{h_k}(s)}{b_{\tilde{h}_k}(s)}
 \approx0
 \quad\Longrightarrow\quad
 V^{\star}(h_k)\approx V^{\star}(\tilde{h}_k).
-$$
+```
 
 Why? For a fixed future plan, its expected value is the belief-weighted average of its returns from each possible state. Identical beliefs give identical scores for every plan, hence the same maximum. With bounded returns and the same available plans, close beliefs yield close values. A fluent summary that turns “not yet tested” into “passed” can radically change the belief even if only one word changed.
 
@@ -47,23 +47,23 @@ Delegation moves a bounded search into a worker's private trajectory. The parent
 
 ### Depth or breadth: start from failure
 
-Choose one cost unit, such as calls or tokens. Allocate $B_{\mathrm{tot}}=KD$ across $K$ independent attempts of depth $D$. Let $p(D)<1$ be the single-attempt success probability. With an exact verifier, only simultaneous failure defeats the whole batch:
+Choose one cost unit, such as calls or tokens. Allocate $B_{\mathrm{tot}}=KD$ across $K$ independent attempts of depth $D$. Let $p(D)\lt 1$ be the single-attempt success probability. With an exact verifier, only simultaneous failure defeats the whole batch:
 
-$$
+```math
 P_{\mathrm{pass}}(K,D)=1-(1-p(D))^K.
-$$
+```
 
 Multiplication hides the cost of each attempt. Taking logs makes the contributions additive, then substituting $K=B_{\mathrm{tot}}/D$ exposes the gain per unit compute:
 
-$$
+```math
 \log(1-P_{\mathrm{pass}})=K\log(1-p(D))
 =B_{\mathrm{tot}}\frac{\log(1-p(D))}{D}.
-$$
+```
 
-$$
+```math
 h(D)=\frac{-\log(1-p(D))}{D},\qquad
 P_{\mathrm{pass}}=1-\exp(-B_{\mathrm{tot}}h(D)).
-$$
+```
 
 Maximize $h(D)$, the reduction in log failure probability per unit cost. Only for rare successes does $-\log(1-p)=p+O(p^2)$ justify ranking by $p(D)/D$. The exact criterion compares a deeper run to **all** the shorter runs it displaces.
 
@@ -71,18 +71,18 @@ Maximize $h(D)$, the reduction in log failure probability per unit cost. Only fo
 
 In a smooth relaxation, the derivative of the numerator is $p'(D)/(1-p(D))$. The quotient rule gives
 
-$$
+```math
 h'(D)=\frac{D\thinspace p'(D)/(1-p(D))+\log(1-p(D))}{D^2}.
-$$
+```
 
 At an interior optimum the marginal reduction in log failure equals its average per unit cost:
 
-$$
+```math
 \frac{D^{\star}p'(D^{\star})}{1-p(D^{\star})}=-\log(1-p(D^{\star})).
-$$
+```
 
-- **Depth-limited**, $h'(D)>0$: an extra turn may finally allow the agent to test a patch. Restarting before this threshold just repeats setup.
-- **Breadth-limited**, $h'(D)<0$: once the agent keeps revisiting the same lead, fresh attempts can buy more alternatives and may run in parallel.
+- **Depth-limited**, $h'(D)\gt 0$: an extra turn may finally allow the agent to test a patch. Restarting before this threshold just repeats setup.
+- **Breadth-limited**, $h'(D)\lt 0$: once the agent keeps revisiting the same lead, fresh attempts can buy more alternatives and may run in parallel.
 
 These signs are local. Compare endpoints and feasible integer allocations too. For 24 calls, suppose pilot runs give the following illustrative rates:
 
@@ -99,9 +99,9 @@ Four six-call attempts win among these options: $1-0.7^4=0.7599$. One 12-call at
 
 Without an exact verifier, let $\eta(K)$ be the probability of selecting a correct answer **given that one exists**. By conditional probability,
 
-$$
+```math
 P_{\mathrm{submit}}=\eta(K)P_{\mathrm{pass}}(K,D).
-$$
+```
 
 Suppose $\eta(4)=0.75$ and $\eta(2)=0.95$. Four attempts now deliver only $0.75(0.7599)\approx57.0$%, while two deliver $0.95(0.6975)\approx66.3$%. The best choice flips without changing a single rollout. Improving selection can be worth more than sampling again.
 

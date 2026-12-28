@@ -48,3 +48,15 @@ class AgenticObjectiveTests(unittest.TestCase):
         self.assertEqual(empty.item(), 0.)
         empty.backward()
         torch.testing.assert_close(new.grad, torch.zeros_like(new))
+
+    def test_group_preserves_fault_and_masks_padded_rewards(self):
+        batch = {key: torch.arange(12).view(4, 3) for key in ("input_ids", "turn_ids")}
+        batch.update(attention_mask=torch.ones(4, 3, dtype=torch.bool),
+                     action_mask=torch.tensor([[False, True, False]]*4),
+                     rewards=torch.tensor([[1., 2.], [3., 999.], [0., 1.], [4., 5.]]),
+                     turn_mask=torch.tensor([[True, True], [True, False]]*2))
+        faults = torch.tensor([False, True, False, False])
+        group = load("34_agentic_objectives").group_trajectories(batch, 2, faults)
+        self.assertEqual(group["outcomes"].tolist(), [[3., 3.], [1., 4.]])
+        self.assertEqual(group["faults"].tolist(), [[False, True], [False, False]])
+        torch.testing.assert_close(group["input_ids"][1, 0], batch["input_ids"][2])

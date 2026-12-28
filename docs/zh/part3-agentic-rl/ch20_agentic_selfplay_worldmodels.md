@@ -28,29 +28,29 @@ flowchart TD
 
 两个不对称角色可以共享参数，但使用不同的提示和奖励。令二元奖励下的通过率为 $p(x)=\mathbb{E}_ {\pi_{\mathrm{solv}},\mathcal{E}}[R\mid x]$。固定另一方，各自最大化：
 
-$$
+```math
 J_{\mathrm{solv}}=\mathbb{E}_ {x\sim\pi_{\mathrm{prop}}}[p(x)],
 \qquad J_{\mathrm{prop}}=\mathbb{E}_ {x\sim\pi_{\mathrm{prop}}}[R_{\mathrm{prop}}(x)].
-$$
+```
 
 奖励 $1-p$ 会鼓励出无解题。先把无效、平凡或不稳定的题判零分。对有效题，用缩放后的经验方差：
 
-$$
+```math
 \hat{p}=\frac{1}{G}\sum_{i=1}^G R_i,\quad
 R_{\mathrm{prop}}=4\hat{p}(1-\hat{p})=1-(2\hat{p}-1)^2.
-$$
+```
 
 四次尝试中，通过次数从零到四，对应奖励为 0、0.75、1、0.75、0。但**把均值代入**不等于**对奖励取均值**。固定 $x$ 独立尝试时，$G\hat{p}$ 服从二项分布，因此
 
-$$
+```math
 \mathbb{E}[\hat{p}]=p,\quad
 \mathbb{E}[\hat{p}^2]=p^2+\mathrm{Var}(\hat{p})=p^2+\frac{p(1-p)}{G}.
-$$
+```
 
-$$
+```math
 \mathbb{E}[R_{\mathrm{prop}}\mid x]
 =4(p-\mathbb{E}[\hat{p}^2])=4\frac{G-1}{G}p(1-p).
-$$
+```
 
 当 $p=1/2,G=4$ 时，期望为 0.75 而非 1。只试一次，所有题都得零分。验证和评分后，可用 DAPO 或 GSPO 按各自奖励更新两类轨迹，再针对新的解题者出题。
 
@@ -60,14 +60,14 @@ $$
 
 两分布的质量差总和为零，所以减去奖励区间中点不改变差值。中心化后的奖励绝对值至多为区间宽度的一半，由此引出总变差距离（TV）：
 
-$$
+```math
 |J_P-J_Q|=\left|\sum_\tau(P(\tau)-Q(\tau))(R(\tau)-R_{\max}/2)\right|
 \le R_{\max} D_{\mathrm{TV}}(P,Q),
-$$
+```
 
-$$
+```math
 D_{\mathrm{TV}}(P,Q)=\frac{1}{2}\sum_\tau|P(\tau)-Q(\tau)|.
-$$
+```
 
 每次只替换一个模拟轮次。$P^{(m)}$ 前 $m$ 轮用真实核，之后用模拟核，全程由同一策略行动。
 
@@ -80,17 +80,17 @@ P^(3)   real   real   real
 
 把 $P-Q=\sum_{m=1}^T(P^{(m)}-P^{(m-1)})$ 展开，再用三角不等式。相邻两行直到动作 $a_m$ 都共享真实前缀。给定任一回复，后续也共享同一个条件模拟分布，其概率和为一。把后缀求和消去，只剩一处局部差异：
 
-$$
+```math
 D_{\mathrm{TV}}(P^{(m)},P^{(m-1)})=
 \mathbb{E}_ {(h_m,a_m)\sim P}
 [D_{\mathrm{TV}}(P_{\mathcal{E}}(\cdot\mid h_m,a_m),\hat{P}_\psi(\cdot\mid h_m,a_m))]
 =\delta_m.
-$$
+```
 
-$$
+```math
 |J_P-J_Q|\le R_{\max}\sum_{m=1}^T\delta_m
 \le R_{\max}T\max_m\delta_m.
-$$
+```
 
 终奖上限为 1，真实访问下每轮误差至多 0.02，五轮偏差上界为 0.10，并不预言一定损失一成。若逐轮累加有界奖励，对每段前缀分别套上界，$\sum_{k=1}^T k=T(T+1)/2$ 就解释了最坏情况下的二次增长。
 

@@ -25,18 +25,18 @@ RLOO               1.000   -0.333   -0.333   -0.333
 
 给定 $x$，从 $b=\pi_{\theta_{\mathrm{old}}}$ 独立采样 $G$ 条，验证得到 $R_i$。用总体标准差，优势广播到有效 token：
 
-$$
+```math
 \bar{R}=\frac{1}{G}\sum_i R_i,\quad
 \hat{\sigma}^2=\frac{1}{G}\sum_i(R_i-\bar{R})^2,\quad
 \hat{A}_{i,t}=\hat{A}_i=\frac{R_i-\bar{R}}{\hat{\sigma}+\delta}.
-$$
+```
 
 二元奖励有 $R_i^2=R_i$，所以 $\hat{\sigma}^2=\hat{p}-\hat{p}^2$，其中 $\hat{p}=\bar{R}$。混合组中忽略很小的 $\delta$ 可得
 
-$$
+```math
 \hat{A}_ {\mathrm{pass}}=\sqrt{\frac{1-\hat{p}}{\hat{p}}},\qquad
 \hat{A}_{\mathrm{fail}}=-\sqrt{\frac{\hat{p}}{1-\hat{p}}}.
-$$
+```
 
 唯一一次成功得到 $\sqrt{G-1}$。这是对**已出现的**稀有成功加权。全对或全错时分子全为零，加稳定项也造不出对比，只有额外的 KL 项等仍可能起作用。
 
@@ -44,15 +44,15 @@ $$
 
 在各自前缀上记 $r_{i,t}=\pi_\theta/b$，$u_{i,t}=\pi_{\mathrm{ref}}/\pi_\theta$。用第 07 章的单侧裁剪，最大化
 
-$$
+```math
 F(r,A)=\min(rA,\mathrm{clip}(r,1-\epsilon,1+\epsilon)A),\quad
 k_3(u)=u-1-\log u.
-$$
+```
 
-$$
+```math
 J=\mathbb{E}\left[\frac{1}{G}\sum_i\frac{1}{L_i}\sum_{t=1}^{L_i}
 \left(F(r_{i,t},\hat{A}_ {i})-\beta k_3(u_{i,t})\right)\right].
-$$
+```
 
 在采样起点，不计 KL，利用 $\nabla_\theta r=r\nabla_\theta\log\pi_\theta$，每个 token 的 score 系数为 $\hat{A}_i/(G L_i)$。同优势下，20 个 token 的正确答案比 100 个 token 的正确答案每步强化强五倍。反过来，长错答每步受罚更轻。这是 Length Bias，不是模型已经学会判断哪一步错了。
 
@@ -69,12 +69,12 @@ repeat epochs:
 
 ### RLOO 与 REINFORCE++：基线和尺度分开看
 
-RLOO 不让自己参与基线。对 $G>1$，从总分扣除自己可得
+RLOO 不让自己参与基线。对 $G\gt 1$，从总分扣除自己可得
 
-$$
+```math
 b_{-i}=\frac{G\bar{R}-R_i}{G-1},\qquad
 R_i-b_{-i}=\frac{G}{G-1}(R_i-\bar{R}).
-$$
+```
 
 同题独立、on-policy 且用序列 log-prob **之和**时，$g_i=\nabla_\theta\log\pi_\theta(y_i\mid x)$ 与基线独立，$\mathbb{E}[b_{-i}g_i\mid x]=\mathbb{E}[b_{-i}\mid x]\nabla_\theta 1=0$。所以 RLOO 无偏，含自己的均值仅让期望梯度乘上 $(G-1)/G$。若再除以随机长度或组内标准差，就不能照搬这个证明。
 
@@ -85,17 +85,17 @@ $$
 
 单次成功率为 $p$，扣除全对和全错即可得到混合概率。预算为 $B$ 次生成时，期望混合组数还要乘上能采的题数：
 
-$$
+```math
 q_G(p)=1-p^G-(1-p)^G,\qquad
 \mathbb{E}[N_{\mathrm{mixed}}]=\lfloor B/G\rfloor\mathbb{E}_x[q_G(p_x)].
-$$
+```
 
-例如 $B=32,p=0.5$，$G=2$ 得 8 组，$G=4$ 只得 7 组。每题更容易获得对比，不等于总对比更多。再看 $f_k(p)=1-(1-p)^k$，它单调且在 $k>1$ 时为凹函数：
+例如 $B=32,p=0.5$，$G=2$ 得 8 组，$G=4$ 只得 7 组。每题更容易获得对比，不等于总对比更多。再看 $f_k(p)=1-(1-p)^k$，它单调且在 $k\gt 1$ 时为凹函数：
 
-$$
+```math
 \mathbb{E}_x[f_k(p_x)]\le f_k(\mathbb{E}_x[p_x]),\qquad
 \Delta\mathrm{Pass@}k\approx\mathbb{E}_x[k(1-p_x)^{k-1}\Delta p_x].
-$$
+```
 
 两题从 $(0.4,0.4)$ 变到 $(0.9,0)$，平均 Pass@1 从 0.4 升到 0.45，Pass@2 却从 0.64 降到 0.495。固定独立解码下，反转意味着有题退步，不证明题内多样性减少。恰在 $p$ 近零、覆盖率边际收益接近 $k$ 时，混合概率也接近零。
 
@@ -111,6 +111,8 @@ $$
 
 15 对照各损失的归约轴。16 冻结旧概率，k3 的当前分支仍求导；17 只更新一次，不裁剪；18 复用回报，不重复加 KL。19 比较拒绝后换题与原题重试：前者按混合概率重排题目，后者保留原题分布但可能永远等不到成功。
 
+练习 16、17、18：每步按原顺序仅对未结束行前向并抽样，全部结束即停。保留首个 EOS 0，其后补零至 `T`，填充位置的 mask 为假。例如三条回答含 EOS 的长度为 1、3、2，生成批大小依次为 3、2、1。16 和 18 在 `beta=0` 时都跳过参考模型。
+
 - [15_grpo.py](../../../exercises/15_grpo.py) · [测试](../../../tests/test_15_grpo.py) · [参考实现](../../../reference/15_grpo.py)
   `group_advantages`, `grpo_loss`, `rloo_advantages`, `rloo_loss`, `reinforce_plus_plus_advantages`, `reinforce_plus_plus_loss`, `reinforce_plus_plus_baseline_advantages`, `reinforce_plus_plus_baseline_loss`
 - [16_grpo_step.py](../../../exercises/16_grpo_step.py) · [测试](../../../tests/test_16_grpo_step.py) · [参考实现](../../../reference/16_grpo_step.py)
@@ -121,6 +123,8 @@ $$
   `reinforce_pp_step`
 - [19_group_sampling.py](../../../exercises/19_group_sampling.py) · [测试](../../../tests/test_19_group_sampling.py) · [参考实现](../../../reference/19_group_sampling.py)
   `sampling_stats`, `filter_gradients`
+
+16–18 沿用 04 的左填充和可选 KV Cache。16、18 按提示划分 mini-batch，组内回答不拆开；先在完整 rollout 上计算优势。累积梯度时先对每条回答内部求均值，再除以整个 mini-batch 的回答数，返回最后一轮加权损失。
 
 在仓库根目录测试自己的实现：
 

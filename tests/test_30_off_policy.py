@@ -40,3 +40,23 @@ class CorrectionTests(unittest.TestCase):
         self.assertEqual(loss.item(), 0.)
         loss.backward()
         self.assertEqual(x.grad.item(), 0.)
+
+    def test_frozen_engine_and_snapshot_across_two_updates(self):
+        actor = torch.nn.Embedding(3, 3)
+        engine = torch.nn.Embedding(3, 3)
+        actor.weight.data.zero_()
+        engine.weight.data.copy_(100 * torch.eye(3)[[0, 0, 1]])
+        modes = []
+        actor.register_forward_pre_hook(lambda *_: modes.append(torch.is_grad_enabled()))
+        opt = torch.optim.SGD(actor.parameters(), lr=.3)
+        batch = topic.off_policy_step(actor, engine, opt, torch.tensor([[1], [2]]),
+                                      lambda *_: torch.tensor([1., 2.]), torch.Generator(),
+                                      max_new_tokens=3, epochs=2, cap=.25)
+        self.assertEqual(modes, [False, True, True])
+        self.assertEqual(batch["ids"].tolist(), [[0, 0, 0], [1, 0, 0]])
+        torch.testing.assert_close(batch["old"], -torch.tensor(3.).log() * batch["mask"])
+        self.assertFalse(batch["rollout"].any())
+        self.assertAlmostEqual(batch["losses"][0].item(), -5/12, places=6)
+        self.assertLess(batch["losses"][1], batch["losses"][0])
+        self.assertIsNone(engine.weight.grad)
+        self.assertFalse(any(v.requires_grad for v in batch.values()))

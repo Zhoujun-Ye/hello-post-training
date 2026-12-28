@@ -25,45 +25,46 @@ Take one rollout each. Average within responses first and each gets half the wei
 
 Draw tasks from $P(x,d)=P(d)P(x\mid d)$. Freeze each specialist $q_d$ and let the student $p=\pi_\theta$ generate the completion. Total expectation gives
 
-$$
+```math
 \mathcal{L}_ {d}=\mathbb{E}_ {x\mid d}D_{\mathrm{KL}}(p(\cdot\mid x) \parallel q_d(\cdot\mid x)),\qquad
 \mathcal{L}=\sum_{d=1}^M P(d)\mathcal{L}_d.
-$$
+```
 
 With fixed mixture and within-domain sampling, differentiate term by term. Reuse $S_t=\nabla_\theta\log p(y_t\mid h_t)$ and set $r_u^{(d)}=\log q_d(y_u\mid h_u)-\log p(y_u\mid h_u)$. The minus sign comes from minimizing positive KL:
 
-$$
+```math
 \nabla_\theta\mathcal{L}
 =-\sum_d P(d)\mathbb{E}_ {x\mid d,\thinspace y\sim p}
 \left[\sum_t S_t\sum_{u=t}^{|y|} r_u^{(d)}\right].
-$$
+```
 
 Local approximations are common. With full logits, differentiate the vocabulary reverse KL at each fixed prefix. With only selected-action scores, follow the procedure below. Neither includes the future credit above.
 
 ```text
 sample (domain, prompt); generate with old student
-route each row to its specialist on the same prefixes
+group rollout rows by teacher_id
+for each nonempty group: score only its rows and scatter log-probs back
 A = detach(selected_teacher_logp - old_student_logp)
 zero non-actions; use A in the local ascent surrogate
 ```
 
 ### How the Denominator Changes the Mix
 
-Let $g_{it}$ be a per-action loss gradient, $L_i>0$ the valid length and $H_i=\sum_t g_{it}$. We are comparing reductions, not claiming both estimate the original sequence objective without bias.
+Let $g_{it}$ be a per-action loss gradient, $L_i\gt 0$ the valid length and $H_i=\sum_t g_{it}$. We are comparing reductions, not claiming both estimate the original sequence objective without bias.
 
-$$
+```math
 \hat{G}_ {\mathrm{seq}}=\frac{1}{N}\sum_i\frac{H_i}{L_i},
 \qquad
 \mathbb{E}[\hat{G}_{\mathrm{seq}}]=\sum_d P(d)\mathbb{E}[H_i/L_i\mid d].
-$$
+```
 
 Token averaging is a ratio of random sums. Define $\bar{L}_d=\mathbb{E}[L_i\mid d]$ and $\bar{g}_d=\mathbb{E}[H_i\mid d]/\bar{L}_d$. For i.i.d. samples with finite means, divide both sums by N and apply the law of large numbers:
 
-$$
+```math
 \hat{G}_{\mathrm{tok}}=\frac{\sum_i H_i/N}{\sum_i L_i/N}
 \xrightarrow{p}\sum_d
 \frac{P(d)\bar{L}_d}{\sum_j P(j)\bar{L}_j}\bar{g}_d.
-$$
+```
 
 Each domain's sampling share is multiplied by its mean length relative to the overall mean. If length tracks difficulty, even within a domain $\mathbb{E}[H_i/L_i\mid d]$ may differ from $\bar{g}_d$. Adjusting domain shares alone cannot remove within-domain length weighting.
 
@@ -73,7 +74,7 @@ Each domain's sampling share is multiplied by its mean length relative to the ov
 > Routing is not averaging. Suppose specialists give log-probs −1 and −7 and the old student gives −3. Selecting the first yields +2; averaging log-probs yields −1, reversing the update.
 
 > [!TIP]
-> Track valid lengths, gaps and gradient norms by domain. Larger initial gaps can raise variance. If $\nabla\mathcal{L}_a^\top\nabla\mathcal{L}_b<0$, a small descent step on a increases b's loss to first order. Test problems requiring both math and code alongside single-domain benchmarks.
+> Track valid lengths, gaps and gradient norms by domain. Larger initial gaps can raise variance. If $\nabla\mathcal{L}_a^\top\nabla\mathcal{L}_b\lt 0$, a small descent step on a increases b's loss to first order. Test problems requiring both math and code alongside single-domain benchmarks.
 
 > [!NOTE]
 > Include specialist training in total FLOPs. In the study cited below, external teachers did not consistently beat direct GRPO at matched total compute; reusing the student's GRPO checkpoints improved efficiency within distillation. Those are different accounting boundaries.
@@ -82,7 +83,9 @@ Each domain's sampling share is multiplied by its mean length relative to the ov
 
 - Revisit [25_distillation.py](../../../exercises/25_distillation.py) · [Tests](../../../tests/test_25_distillation.py) · [Reference](../../../reference/25_distillation.py)
 
-Focus on `mopd_token_advantages`. The old scores are `[B,T]`, `teacher` contains selected-token scores `[B,D,T]`, and `teacher_ids` is an integer vector `[B]`. Read only `teacher[i, teacher_ids[i], :]` per row, subtract the old student, zero non-actions using the boolean mask and return detached `[B,T]`. Test indexing with identical prefixes routed differently.
+In 25b, `mopd_token_advantages` takes full student rollouts `input_ids [B,T+1]` and routing IDs `teacher_ids [B]`. For IDs `[2,0,2]`, teacher 2 scores rows 0 and 2 together, teacher 0 scores only row 1, and teacher 1 is never called. That is three scored sequences rather than nine teacher-example pairs.
+
+Call each active `teachers[d](ids)` once under `torch.no_grad()`. Each scorer takes `[N,T+1]` and returns log-probs `[N,T]` for `ids[:,1:]` given their prefixes. Restore the original row order, subtract `old [B,T]`, and zero non-actions with the boolean `mask`. Do not remove prompt tokens before scoring: they are part of the prefix.
 
 After selection the result should match `opd_token_advantages`. Compare the suffix sums in `opd_sequence_advantages`, sampled and vocabulary branches of `opd_reverse_kl`, and outcome mixing in `hybrid_advantages`. Teacher selection, credit assignment and reward mixing are separate decisions.
 

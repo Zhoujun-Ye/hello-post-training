@@ -66,3 +66,16 @@ def hybrid_replay_loss(online_loss: Tensor, replay_log_probs: Tensor, replay_mas
         检查在线项的系数始终为 1。 / The coefficient of the online term stays at one.
     """
     raise NotImplementedError("TODO 33b: separate replay imitation")
+
+
+def replay_update(actor, optimizer, buffer, batch, verified, generator, *, capacity, sample_size):
+    """维护成功轨迹池并训练。 / Update a bounded FIFO and imitate sampled successes.
+    buffer 是跨调用复用的列表。仅追加通过验证且有动作的轨迹，去右填充后独立保存。
+    Append cloned (input_ids, action_mask) 1D pairs from batch (31) in row order, verified [B]
+    and nonempty actions only. Evict oldest beyond capacity. Require positive capacity/sample_size.
+    Use randperm with generator without replacement up to sample_size. Right-pad the sample,
+    call actor(ids, attention_mask=...) once with causal shift and average action NLL per
+    trajectory then across trajectories. Step once and return detached scalar loss.
+    空池不前向、不更新。 / Empty buffer: skip forward and optimizer, return scalar zero.
+    """
+    raise NotImplementedError("TODO 33c: replay_update")

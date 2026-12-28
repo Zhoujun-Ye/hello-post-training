@@ -30,26 +30,26 @@ flowchart TD
 
 从 $\mathcal{N}(\mu_0,\sigma_0^2)$ 出发。每代从上一代拟合的分布独立抽取 $n\ge2$ 个观测，丢弃旧数据，再用最大似然拟合高斯分布。记均值和方差为 $m_k,v_k$，初值 $m_0=\mu_0,v_0=\sigma_0^2$。注意分母是 $n$，不是 $n-1$。
 
-$$
+```math
 m_k=\frac{1}{n}\sum_i Y_i,\qquad
 v_k=\frac{1}{n}\sum_i(Y_i-m_k)^2
 =\frac{1}{n}\sum_i(Y_i-m_{k-1})^2-(m_k-m_{k-1})^2.
-$$
+```
 
 最后一步绕旧中心展开，平均偏差正好等于均值位移。给定历史 $\mathcal{F}_ {k-1}$，第一项期望为 $v_{k-1}$；由独立性，位移平方的期望为 $v_{k-1}/n$。令 $r=(n-1)/n$，反复使用全期望公式：
 
-$$
+```math
 \mathbb{E}[v_k\mid\mathcal{F}_ {k-1}]=r v_{k-1},\qquad
 \mathbb{E} v_k=r^k\sigma_0^2.
-$$
+```
 
-再令 $\xi_j=m_j-m_{j-1}$。条件均值为零，所以 $\mathbb{E} m_k=\mu_0$。这**不代表**单次运行会被拉回原点。对 $i<j$，早先的位移已知，故 $\mathbb{E}[\xi_i\xi_j]=\mathbb{E}[\xi_i\thinspace\mathbb{E}(\xi_j\mid\mathcal{F}_{j-1})]=0$。于是方差可以相加：
+再令 $\xi_j=m_j-m_{j-1}$。条件均值为零，所以 $\mathbb{E} m_k=\mu_0$。这**不代表**单次运行会被拉回原点。对 $i\lt j$，早先的位移已知，故 $\mathbb{E}[\xi_i\xi_j]=\mathbb{E}[\xi_i\thinspace\mathbb{E}(\xi_j\mid\mathcal{F}_{j-1})]=0$。于是方差可以相加：
 
-$$
+```math
 \mathrm{Var}(m_k-\mu_0)=\sum_{j=1}^k\frac{\mathbb{E} v_{j-1}}{n}
 =\frac{\sigma_0^2}{n}\sum_{j=0}^{k-1}r^j
 =\sigma_0^2(1-r^k).
-$$
+```
 
 取 $n=10,k=10$，单个拟合分布内部平均只剩约 35% 的初始方差，另约 65% 体现为**不同运行之间的中心差异**。把多次运行混起来看，反而可能看不出每一次都变窄了。
 
@@ -63,23 +63,23 @@ $$
 
 ### 3. Proxy Reward 与验证瓶颈
 
-记代理奖励为 $\hat{R}=R^{\star}+\delta$。最大化 $\mathbb{E}_ {\pi}\hat{R}-\beta D_{\mathrm{KL}}(\pi \parallel \pi_{\mathrm{ref}})$ 得到下式。这里 $\beta>0$ 是惩罚系数，等于第 28 章逆温度的**倒数**。
+记代理奖励为 $\hat{R}=R^{\star}+\delta$。最大化 $\mathbb{E}_ {\pi}\hat{R}-\beta D_{\mathrm{KL}}(\pi \parallel \pi_{\mathrm{ref}})$ 得到下式。这里 $\beta\gt 0$ 是惩罚系数，等于第 28 章逆温度的**倒数**。
 
-$$
+```math
 \pi_\beta(y\mid x)\propto\pi_{\mathrm{ref}}(y\mid x)e^{\hat{R}(x,y)/\beta},\qquad
 \mathbb{E}_ {\pi_\beta}R^{\star}=\mathbb{E}_ {\pi_\beta}\hat{R}-\mathbb{E}_ {\pi_\beta}\delta.
-$$
+```
 
 在参考分布上均值为零的误差，经过筛选后均值可能为正。$\beta$ 越小，高代理分越占优势。若代理分增加 0.08，平均误差却增加 0.12，**真实效用反而损失 0.04**。同源自评模型可能与生成器共享盲点。
 
 二元验证下，记 $p^{\star}=\mathbb{P}(R^{\star}=1)$，误报率 $f=\mathbb{P}(\hat{R}=1\mid R^{\star}=0)$，漏报率 $h=\mathbb{P}(\hat{R}=0\mid R^{\star}=1)$。先按真实结果划分，再以通过为条件：
 
-$$
+```math
 \mathbb{P}(\hat{R}=1)=p^{\star}(1-h)+(1-p^{\star})f,\qquad
 \mathbb{P}(R^{\star}=1\mid\hat{R}=1)=\frac{p^{\star}(1-h)}{p^{\star}(1-h)+(1-p^{\star})f}.
-$$
+```
 
-要让真阳性过半，在 $0<p^{\star}<1$ 时必须有 $f<p^{\star}(1-h)/(1-p^{\star})$。开头例子的门槛约为 0.91%。即使确定性检查器一行没改，策略找到新的错误类型后，$f$ 也可能升高。要在当代输出上重新估计。
+要让真阳性过半，在 $0\lt p^{\star}\lt 1$ 时必须有 $f\lt p^{\star}(1-h)/(1-p^{\star})$。开头例子的门槛约为 0.91%。即使确定性检查器一行没改，策略找到新的错误类型后，$f$ 也可能升高。要在当代输出上重新估计。
 
 ## 4. 常见陷阱与工程洞察
 

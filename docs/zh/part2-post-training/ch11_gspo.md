@@ -27,40 +27,40 @@ GSPO gate                 active         active
 
 ### Sequence-Level Importance Ratio：先平均对数，再指数化
 
-设 $h_{i,t}=(x,y_{i,<t})$，$b=\pi_{\theta_{\mathrm{old}}}$，$L_i$ 是有效回答长度。自回归分解给出精确序列比：
+设 $h_{i,t}=(x,y_{i,\lt t})$，$b=\pi_{\theta_{\mathrm{old}}}$，$L_i$ 是有效回答长度。自回归分解给出精确序列比：
 
-$$
+```math
 r_{i,t}=\frac{\pi_\theta(y_{i,t}\mid h_{i,t})}{b(y_{i,t}\mid h_{i,t})},\qquad
 \frac{\pi_\theta(y_i\mid x)}{b(y_i\mid x)}
 =\prod_{t=1}^{L_i}r_{i,t}.
-$$
+```
 
 若每步都是 1.01，1000 步的乘积已超过两万。只把运算搬到对数域能避免中间连乘溢出，却改变不了权重的尺度。GSPO 取 $L_i$ 次方根：
 
-$$
+```math
 u_i=\frac{1}{L_i}\sum_{t=1}^{L_i}
 [\log\pi_\theta(y_{i,t}\mid h_{i,t})-\log b(y_{i,t}\mid h_{i,t})],
 \qquad s_i=e^{u_i}=\left(\prod_t r_{i,t}\right)^{1/L_i}.
-$$
+```
 
 现在答案是 1.01。这个几何平均是代理目标的一部分，不再是把旧序列分布精确换成新分布的重要性权重。沿用组内标准化优势 $\hat{A}_i=(R_i-\bar{R})/(\hat{\sigma}+\delta)$，每条回答只比较一次：
 
-$$
+```math
 J_{\mathrm{GSPO}}=\mathbb{E}\left[\frac{1}{G}\sum_i
 \min(s_i\hat{A}_i,\mathrm{clip}(s_i,1-\epsilon_l,1+\epsilon_h)\hat{A}_i)\right].
-$$
+```
 
 ### 共享裁剪开关，不共享梯度方向
 
 记 $g_{i,t}=\nabla_\theta\log\pi_\theta(y_{i,t}\mid h_{i,t})$。旧策略冻结，故 $\nabla_\theta u_i=\sum_t g_{i,t}/L_i$。再用指数链式法则得 $\nabla_\theta s_i=s_i\nabla_\theta u_i$。用 $I$ 表示活动分支，忽略折点和 KL，单条回答在组平均前贡献
 
-$$
+```math
 \nabla_\theta J_i^{\mathrm{GRPO}}=\frac{\hat{A}_ {i}}{L_i}\sum_t I_{i,t}r_{i,t}g_{i,t},
 \qquad
 \nabla_\theta J_i^{\mathrm{GSPO}}=I_i\frac{s_i\hat{A}_ {i}}{L_i}\sum_t g_{i,t}.
-$$
+```
 
-正优势且 $s_i>1+\epsilon_h$，或负优势且 $s_i<1-\epsilon_l$ 时，$I_i=0$。起点比值全为一，两式相同。复用数据后才看得出不同：GSPO 让所有有效位置共用一个系数，但每个位置的 score 向量依然不同。
+正优势且 $s_i\gt 1+\epsilon_h$，或负优势且 $s_i\lt 1-\epsilon_l$ 时，$I_i=0$。起点比值全为一，两式相同。复用数据后才看得出不同：GSPO 让所有有效位置共用一个系数，但每个位置的 score 向量依然不同。
 
 ```text
 ids, mask, old = sample_groups_without_grad(actor, prompts, G)
@@ -77,18 +77,18 @@ repeat epochs:
 
 同一个检查点，量化、并行、批处理和数值内核都可能使推理端分布 $a=\pi_{\mathrm{infer}}$ 与训练端旧分布 $b=\pi_{\mathrm{train}}$ 不同。把单个 token 的比值拆开：
 
-$$
+```math
 \frac{\pi_\theta}{a}=\underbrace{\frac{\pi_\theta}{b}}_ {\mathrm{update}}
 \underbrace{\frac{b}{a}}_{\mathrm{engine}}.
-$$
+```
 
 左边的整体变化可能在第一次更新前就不为一。固定前缀，若 $a$ 覆盖 $b$ 的支持集，$\rho(v)=b(v)/a(v)$ 使 $\mathbb{E}_a[\rho f]=\sum_v b(v)f(v)=\mathbb{E}_b[f]$。这只校正给定前缀的动作，不能补回没采到的前缀。
 
 尾部 token 可能有 $a(v)=0.001,b(v)=0.02$，权重高达 20。设上限 $C=5$，对该 token 的指示函数，期望贡献从 0.02 降到 0.005。少掉的 0.015 就是截断偏差的大小。一般地，令 $(z)_ +=\max(z,0)$，由 $\min(\rho,C)=\rho-(\rho-C)_+$ 得
 
-$$
+```math
 \mathbb{E}_ {a}[\min(\rho,C)f]=\mathbb{E}_ {b}[f]-\mathbb{E}_ {a}[(\rho-C)_+f].
-$$
+```
 
 上限越小，尾部影响越受限，但丢掉的权重越多。若 $f$ 可正可负，偏差方向不固定。令 $C$ 趋于无穷可恢复精确校正，也可能让方差重新变大。
 
@@ -104,12 +104,16 @@ $$
 
 23 用 `[B,G,T]` 返回广播优势，但损失按回答平均。保留首个 EOS，采样与回放温度一致，默认容差为 `(3e-4, 4e-4)`。回顾 20 的 `gspo_loss` 时输入为 `[N,T]`。29 单独算冻结的 `old/rollout` 概率比，只截上界，掩码外为零，不要把它加进 23 的接口。
 
+练习 23：每步按原顺序仅对未结束行前向并抽样，全部结束即停。保留首个 EOS 0，其后补零至 `T`，填充位置的 mask 为假。只在有效位置计算序列平均对数比。
+
 - [23_gspo_step.py](../../../exercises/23_gspo_step.py) · [测试](../../../tests/test_23_gspo_step.py) · [参考实现](../../../reference/23_gspo_step.py)
   `gspo_step`
 - 回顾：[20_rlvr_variants.py](../../../exercises/20_rlvr_variants.py) · [测试](../../../tests/test_20_rlvr_variants.py) · [参考实现](../../../reference/20_rlvr_variants.py)
   `informative_groups`, `dapo_loss`, `dr_grpo_loss`, `gspo_loss`, `cispo_loss`, `overlong_penalty`
 - 回顾：[29_rollout_correction.py](../../../exercises/29_rollout_correction.py) · [测试](../../../tests/test_29_rollout_correction.py) · [参考实现](../../../reference/29_rollout_correction.py)
   `token_tis_weights`
+
+23 可用左填充和缓存生成。按提示拆分训练批次时，先在每条回答内计算序列比率，再按 mini-batch 的回答总数归一化，长度不同也不能按词元加权。
 
 在仓库根目录测试自己的实现：
 

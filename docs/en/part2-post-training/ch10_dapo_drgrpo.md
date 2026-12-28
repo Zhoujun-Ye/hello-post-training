@@ -24,36 +24,36 @@ Four DAPO changes
 
 **1. Clip-Higher.** At a given prefix, increasing old probability $p_0$ by $\Delta p$ gives $r=\pi_\theta/\pi_{\theta_{\mathrm{old}}}=1+\Delta p/p_0$. Moving from 0.01 to 0.0125 or 0.50 to 0.5025 adds the same amount but gives ratios 1.25 and 1.005.
 
-$$
+```math
 F_{a,b}(r,A)=\min(rA,\mathrm{clip}(r,1-a,1+b)A).
-$$
+```
 
 With $a=0.2,b=0.28$, the rare positive-advantage token at 1.25 still has a gradient where symmetric 0.2 would flatten it. The negative-advantage floor remains 0.8. This extends the incentive to reinforce exploratory actions, not a hard probability constraint.
 
-**2. Dynamic Sampling.** Keep a group by correctness $c_i\in\lbrace0,1\rbrace$, with event $E=\lbrace0<\sum_i c_i<G\rbrace$. For independent draws at pass rate $p_x$, subtract all-pass and all-fail cases and apply Bayes’ rule:
+**2. Dynamic Sampling.** Keep a group by correctness $c_i\in\lbrace0,1\rbrace$, with event $E=\lbrace0\lt \sum_i c_i\lt G\rbrace$. For independent draws at pass rate $p_x$, subtract all-pass and all-fail cases and apply Bayes’ rule:
 
-$$
+```math
 q_G(x)=1-p_x^G-(1-p_x)^G,\qquad
 p_{\mathrm{eff}}(x)=\frac{p_{\mathcal{D}}(x)q_G(x)}{\mathbb{E}_ {x'\sim p_{\mathcal{D}}}[q_G(x')]}.
-$$
+```
 
 With fresh independent prompts, expect $1/\mathbb{E}[q_G]$ proposals per acceptance. Two equally common prompt types with pass rates 0.5 and 0.9 have acceptance rates 0.5 and 0.18 for $G=2$. The first now accounts for $0.5/0.68\approx74$% of retained groups. This mix evolves with the policy.
 
 **3. Token-level reduction.** For responses $I$ in retained groups, let $L_i$ count valid tokens and $A_i$ be standardized within each prompt. Without reference KL maximize
 
-$$
+```math
 J_{\mathrm{DAPO}}=\mathbb{E}\left[
 \frac{\sum_{i\in I}\sum_{t=1}^{L_i} F_{a,b}(r_{i,t},A_i)}
 {\sum_{i\in I}L_i}\right].
-$$
+```
 
 Divide once over the retained batch. If microbatches have 10 and 90 valid tokens, combine their means in a 1:9 ratio, not equally.
 
-**4. Overlong reward shaping.** Hard truncation can conflate unfinished reasoning with wrong reasoning. For limit $T$ and window $0<W\le T$, introduce a gradual length cost:
+**4. Overlong reward shaping.** Hard truncation can conflate unfinished reasoning with wrong reasoning. For limit $T$ and window $0\lt W\le T$, introduce a gradual length cost:
 
-$$
+```math
 P(L)=\mathrm{clip}\left(\frac{T-W-L}{W},-1,0\right),\qquad R_i=\mathrm{score}_i+P(L_i).
-$$
+```
 
 With $T=100,W=20$, lengths 80, 90, 100 and 110 receive 0, -0.5, -1 and -1. Compute advantages from $R_i$ without differentiating discrete length. Wider windows start penalizing shorter answers too.
 
@@ -72,19 +72,19 @@ Dr. GRPO: What does a fixed denominator change?
 
 Keep the group mean baseline, omit the standard deviation and restore symmetric clipping. For one group,
 
-$$
+```math
 D_i=R_i-\bar{R},\qquad
 J_{\mathrm{Dr.GRPO}}=\mathbb{E}\left[
 \frac{1}{GT}\sum_i\sum_{t=1}^{L_i} F_{\epsilon,\epsilon}(r_{i,t},D_i)\right].
-$$
+```
 
 At the active starting point $\nabla_\theta r=\nabla_\theta\log\pi_\theta$. Write each gradient as a weighted sum of scores. With $A_i=D_i/(\hat{\sigma}+\delta)$, the one-group coefficients are
 
-$$
+```math
 w_{i,t}^{\mathrm{GRPO}}=\frac{A_i}{G L_i},\qquad
 w_{i,t}^{\mathrm{DAPO}}=\frac{A_i}{\sum_j L_j},\qquad
 w_{i,t}^{\mathrm{Dr.GRPO}}=\frac{D_i}{GT}.
-$$
+```
 
 Double every length within the limit: DAPO halves each token coefficient; Dr. GRPO leaves it unchanged. For binary rewards $\sum_i D_i^2/G=\hat{p}(1-\hat{p})$, so centered mean square peaks at medium difficulty. Standardization brings nondegenerate groups toward unit mean square. This choice is independent of length reduction.
 
@@ -100,12 +100,16 @@ Double every length within the limit: DAPO halves each token coefficient; Dr. GR
 
 In 20 use fixed trajectories for filtering, DAPO, Dr. GRPO and length penalties; revisit GSPO and CISPO later. In 21 filter a dictionary on `acc` and train on `score`; for a single tensor use raw variation. `length_window=0` disables penalties. After reserve exhaustion retain unfilled original rows with zero advantages; skip updates if none survive. In 22 divide by `B*G*T`, not the mask sum.
 
+Exercises 21 and 22: At each step, run the model and sample only unfinished rows in original order. Stop when none remain. Keep the first EOS 0 and pad to `T` with zeros and a false mask. In 21, compact the retained groups after refill and before training. If two of four groups survive, each gradient forward sees only `2*G` responses, while the returned tensors keep four groups. Do not infer eligibility from nonzero advantages.
+
 - [20_rlvr_variants.py](../../../exercises/20_rlvr_variants.py) · [Tests](../../../tests/test_20_rlvr_variants.py) · [Reference](../../../reference/20_rlvr_variants.py)
   `informative_groups`, `dapo_loss`, `dr_grpo_loss`, `gspo_loss`, `cispo_loss`, `overlong_penalty`
 - [21_dapo_step.py](../../../exercises/21_dapo_step.py) · [Tests](../../../tests/test_21_dapo_step.py) · [Reference](../../../reference/21_dapo_step.py)
   `dapo_step`
 - [22_dr_grpo_step.py](../../../exercises/22_dr_grpo_step.py) · [Tests](../../../tests/test_22_dr_grpo_step.py) · [Reference](../../../reference/22_dr_grpo_step.py)
   `dr_grpo_step`
+
+In 21, a lazy `reserve` can yield `(prompts, verifier, attention_mask)`. Move left-padding masks with replacements and stop requesting batches once full. Both 21 and 22 support cached decoding. Normalize accumulated sums by retained valid tokens in 21, but by mini-batch prompt count times `G*T` in 22.
 
 From the repository root, test your implementation:
 

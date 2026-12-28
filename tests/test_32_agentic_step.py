@@ -63,3 +63,33 @@ class EpisodeTests(unittest.TestCase):
         actor = TinyLM()
         with self.assertRaises(ValueError):
             step(actor, torch.optim.SGD(actor.parameters(), lr=.1), self, torch.Generator(), max_turns=0)
+
+    def test_span_credit_and_truncated_bootstrap(self):
+        from _causal import CachedLM
+
+        actor = CachedLM()
+        actor.table.data[0] = torch.tensor([1., 2., 3.])
+        opt = torch.optim.SGD(actor.parameters(), lr=.1)
+
+        def collect(envs, policy, max_turns):
+            self.assertFalse(torch.is_grad_enabled())
+            self.assertEqual(policy((2,)), (1, 0))
+            self.assertEqual(policy((1,)), (0,))
+            turns = torch.tensor([[-1, 0, 0, -1, 1, -1], [-1, 0, -1, -1, -1, -1]])
+            return dict(input_ids=torch.tensor([[2, 1, 0, 1, 0, 2], [1, 0, 2, 0, 0, 0]]),
+                        attention_mask=torch.arange(6) < torch.tensor([[6], [3]]),
+                        turn_ids=turns, action_mask=turns.ge(0),
+                        rewards=torch.tensor([[1., 2.], [3., 0.]]),
+                        turn_mask=torch.tensor([[True, True], [True, False]]),
+                        truncated=torch.tensor([False, True]), terminated=torch.tensor([True, False]))
+
+        def bootstrap(history):
+            self.assertEqual(history, (1, 0, 2))
+            return 4.
+
+        batch, returns, loss = load("32_agentic_step").agentic_batch_step(
+            actor, opt, [None, None], collect, torch.Generator(), max_turns=2,
+            max_action_tokens=3, gamma=.5, bootstrap=bootstrap)
+        torch.testing.assert_close(returns, torch.tensor([[2., 2.], [5., 0.]]))
+        self.assertFalse(loss.requires_grad)
+        self.assertAlmostEqual(loss.item(), 0., places=5)

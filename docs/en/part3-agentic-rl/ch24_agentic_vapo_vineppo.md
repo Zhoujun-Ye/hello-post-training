@@ -25,28 +25,28 @@ The one-step surprises are $0.4,-0.1,0.5$. The edit looks risky locally, yet the
 
 Let $V_k=V_\phi(h_k)$ estimate discounted future reward. For one complete episode with $V_{T+1}=0$, temporal-difference residuals give
 
-$$
+```math
 \delta_k=r_k+\gamma V_{k+1}-V_k,\qquad
 \hat{A}_ {k}(\lambda)=\sum_{\ell=0}^{T-k}(\gamma\lambda)^\ell\delta_{k+\ell}
 =\delta_k+\gamma\lambda\hat{A}_{k+1}(\lambda).
-$$
+```
 
 At $\lambda=0$ only the next prediction matters for the bootstrap. This usually lowers variance, but a systematic error after a particular action can steer the actor. At $\lambda=1$, define $G_k=\sum_{\ell=0}^{T-k}\gamma^\ell r_{k+\ell}$. Shift the positive value sum by one index:
 
-$$
+```math
 \hat{A}_ {k}(1)=G_k+\sum_{m=1}^{T-k+1}\gamma^m V_{k+m}
 -\sum_{m=0}^{T-k}\gamma^m V_{k+m}
 =G_k+\gamma^{T-k+1}V_{T+1}-V_k.
-$$
+```
 
 Every interior prediction cancels. At true termination this leaves $G_k-V_k$ (0.8 for diagnosis above). Even an inaccurate **fixed, action-independent** baseline contributes zero in expectation to the on-policy score gradient, since $\mathbb{E}[\nabla_\theta\log\pi_\theta(a\mid h)\mid h]=0$. This is a gradient statement, not a guarantee that the baseline predicts well. Long returns still carry Monte Carlo noise.
 
 A training row need not be an episode. Let $b_k$ permit bootstrapping and $c_k$ permit carrying the next residual backwards. Use the value of the actual next observation, before a reset:
 
-$$
+```math
 \hat{A}_ {k}=r_k+\gamma b_k V_k^{\mathrm{next}}-V_k+\gamma\lambda c_k\hat{A}_{k+1},
 \qquad Y_k=V_k+\hat{A}_k.
-$$
+```
 
 | Boundary | $b_k$ | $c_k$ | Why |
 |---|---:|---:|---|
@@ -59,46 +59,46 @@ $$
 
 Freeze $\pi_0$, collect complete rollouts, and fit the critic to observed returns before the first actor update. Otherwise a random jump between two untrained predictions can masquerade as progress. **Decoupled GAE** then assigns different jobs to the two traces:
 
-$$
+```math
 \lambda_{\mathrm{critic}}=1,\quad
 \mathcal{L}_ {\mathrm{critic}}(\phi)=\frac{1}{2}\mathbb{E}\left[\sum_{k=1}^T(V_\phi(h_k)-G_k)^2\right],
 \qquad \hat{A}_ {k}^{\mathrm{actor}}=\hat{A}_ {k}(\lambda_{\mathrm{actor}}).
-$$
+```
 
-On complete episodes the critic sees the terminal reward discounted by $\gamma$ without extra attenuation by $\lambda$. The actor can use a shorter, length-adaptive trace with $\lambda_{\mathrm{actor}}<1$ to control variance. In the example, the first critic target is 1, not $0.2+0.475$. Broadcast 0.475 only to the first action's tokens, never to the returned log.
+On complete episodes the critic sees the terminal reward discounted by $\gamma$ without extra attenuation by $\lambda$. The actor can use a shorter, length-adaptive trace with $\lambda_{\mathrm{actor}}\lt 1$ to control variance. In the example, the first critic target is 1, not $0.2+0.475$. Broadcast 0.475 only to the first action's tokens, never to the returned log.
 
 ### VinePPO: Monte Carlo Branch Value
 
 Restore a boundary $s$ and draw $K$ independent continuations under the same old policy $\pi$ and budget. Average **all** returns, not the best one. Linearity and zero conditional covariance give
 
-$$
+```math
 \hat{V}(s)=\frac{1}{K}\sum_{j=1}^K G^{(j)},\qquad
 \mathbb{E}[\hat{V}(s)\mid s]=\frac{1}{K}\sum_j V^\pi(s)=V^\pi(s).
-$$
+```
 
-$$
+```math
 \mathrm{Var}(\hat{V}\mid s)
 =\frac{K\sigma_s^2+\sum_{i\ne j}\mathrm{Cov}(G^{(i)},G^{(j)}\mid s)}{K^2}
 =\frac{\sigma_s^2}{K}.
-$$
+```
 
 For binary returns $\sigma_s^2=p_s(1-p_s)\le1/4$. Halving the worst-case standard error from 0.25 to 0.125 takes 16 instead of 4 continuations. At each evaluated boundary that costs $O(K)$ rollouts.
 
 Use fresh baseline branches independent of the action being scored. Condition on the next state first to replace its sample mean with its true value:
 
-$$
+```math
 \mathbb{E}[r+\gamma\hat{V}(s')-\hat{V}(s)\mid s,a]
 =\mathbb{E}[r+\gamma V^\pi(s')\mid s,a]-V^\pi(s)
 =Q^\pi(s,a)-V^\pi(s).
-$$
+```
 
 For example, one pass in four before diagnosis and three in four after gives an estimated gain of 0.5 at zero reward and unit discount. Reusing the scored action as a forced first step in **every** baseline branch would estimate $Q^\pi(s,a)$ instead of $V^\pi(s)$.
 
 ### Process rewards: change the scorecard
 
-$$
+```math
 \tilde{r}_ {k}=r_k+\alpha_{\mathrm{PRM}}r_k^{\mathrm{proc}}(h_k,a_k,o_k).
-$$
+```
 
 This changes both returns and TD targets. A potential difference $\gamma\Phi(h_{k+1})-\Phi(h_k)$ telescopes to a fixed initial offset with zero terminal potential. A bonus per test call does not: six redundant calls at 0.2 each can beat a unit reward for a fix without bonuses when undiscounted. PRIME learns implicit process signals from outcome labels, but learning a proxy does not guarantee this cancellation.
 
@@ -117,6 +117,8 @@ This changes both returns and TD targets. A potential difference $\gamma\Phi(h_{
 - 37a `turn_gae`: scan unpadded `[B,T]` windows backwards. Return detached advantages and lambda-return targets, in that order. Use `next_values`, not a shifted `values` array.
 - 37b `vine_prefix_values`: reduce valid `[B,S]` returns to detached `[B]` means. Each prefix has at least one valid continuation.
 - 37c `split_actor_critic_targets`: return detached actor advantages using the supplied `actor_lam` and critic targets using 1. Keep both boundary rules. No adaptive schedule or value pretraining is requested.
+
+37d `extract_turn_values` runs the frozen critic once. Read values just before each action and at the end of its following observation. Zero terminal continuations but retain truncated ones. Never read right padding as the final state.
 
 ```bash
 bash run-test 37

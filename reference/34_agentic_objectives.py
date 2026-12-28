@@ -118,3 +118,21 @@ def mt_dapo_loss(new, old, action_mask, turn_ids, outcomes, faults, gamma, eps_l
     credit = centered.unsqueeze(-1).expand_as(new)[active] * gamma ** distance
     log_ratio = new[active] - old.detach()[active]
     return -_clipped_gain(log_ratio, credit, eps_low, eps_high).mean()
+
+
+def group_trajectories(batch, group_size, faults):
+    """将练习 31 的轨迹按同题连续分组。 / Group prompt-major trajectories from 31.
+    输入 B*G 条轨迹和环境故障标志 [B*G]。截断不自动视为故障。
+    Return dict input_ids, attention_mask, action_mask, turn_ids [B,G,L], and
+    outcomes (sum of valid turn rewards) and bool faults [B,G]. Preserve fault rows
+    for auditing; do not classify truncation as a fault. Require G>=2 and complete groups.
+    """
+    count = len(batch["input_ids"])
+    if group_size < 2 or count % group_size or faults.shape != (count,):
+        raise ValueError("Expected complete groups and one fault flag per episode")
+    shape = (count // group_size, group_size)
+    result = {key: batch[key].reshape(*shape, -1)
+              for key in ("input_ids", "attention_mask", "action_mask", "turn_ids")}
+    scores = batch["rewards"].masked_fill(~batch["turn_mask"], 0).sum(1)
+    result.update(outcomes=scores.reshape(shape), faults=faults.reshape(shape))
+    return result

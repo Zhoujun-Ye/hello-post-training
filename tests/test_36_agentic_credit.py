@@ -39,3 +39,20 @@ class AgenticCreditTests(unittest.TestCase):
         anchors = torch.zeros_like(returns, dtype=torch.long)
         credit = topic.gigpo_advantages(returns, anchors, anchors == 0, torch.zeros(1, 1), 1.)
         torch.testing.assert_close(credit, torch.zeros_like(returns), atol=0., rtol=0.)
+
+    def test_tree_expands_shared_prefix_once_and_limits_depth(self):
+        visits = []
+        generator = torch.Generator()
+
+        def expand(path, rng):
+            self.assertIs(rng, generator)
+            self.assertFalse(torch.is_grad_enabled())
+            visits.append(path)
+            return {(9,): [1, 2], (9, 1): [], (9, 2): [3, 5]}[path]
+
+        roots, returns, mask, adv = topic.sample_tree((9,), expand, lambda path: path[-1], generator, 2)
+        self.assertEqual(visits, [(9,), (9, 1), (9, 2)])
+        self.assertEqual(roots.tolist(), [1, 2])
+        self.assertEqual(returns.tolist(), [[1., 0.], [3., 5.]])
+        self.assertEqual(mask.tolist(), [[True, False], [True, True]])
+        torch.testing.assert_close(adv, torch.tensor([-2., 1.]))

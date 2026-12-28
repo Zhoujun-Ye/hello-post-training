@@ -34,11 +34,26 @@ class DistillTests(unittest.TestCase):
         prompts = torch.tensor([[1, 2], [2, 2]])
         ids, mask, loss = step(student, teacher, opt, prompts,
                                torch.Generator().manual_seed(7), max_new_tokens=4, temperature=.7)
-        seq = check_generation(self, student, prompts, ids, 1, temperature=.7)
+        seq = check_generation(self, student, prompts, ids, 1, mask=mask, temperature=.7)
         check_replay(self, teacher, seq, 1, frozen=True)
         targets = teacher.calls[0][2][:, 1:5][mask].log_softmax(-1)
         policy = (student.calls[-1][2][:, 1:5][mask] / .7).log_softmax(-1)
         torch.testing.assert_close(loss, (policy - targets).gather(1, ids[mask][:, None]).mean())
+
+    def test_stop_finished_rows(self):
+        student = torch.nn.Embedding(3, 3)
+        student.weight.data.copy_(100 * torch.eye(3)[[0, 0, 1]])
+        sizes = []
+        def record(_, inputs):
+            if not torch.is_grad_enabled():
+                sizes.append(len(inputs[0]))
+        student.register_forward_pre_hook(record)
+        opt = torch.optim.SGD(student.parameters(), lr=.1)
+        ids, mask, _ = step(student, TinyLM(), opt, torch.tensor([[1], [2]]),
+                            torch.Generator(), max_new_tokens=4)
+        self.assertEqual(sizes, [2, 1])
+        self.assertEqual(ids.tolist(), [[0, 0, 0, 0], [1, 0, 0, 0]])
+        self.assertEqual(mask.sum(1).tolist(), [1, 2])
 
     def test_invalid_sampling_options(self):
         model = TinyLM()
@@ -46,3 +61,18 @@ class DistillTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 step(model, TinyLM(), torch.optim.SGD(model.parameters(), lr=.1),
                      torch.tensor([[1]]), torch.Generator(), max_new_tokens=horizon, temperature=temp)
+
+    def test_cached_student_replays_padded_prefixes(self):
+        from _causal import CachedLM
+
+        student, teacher = CachedLM(), CachedLM()
+        opt = torch.optim.SGD(student.parameters(), lr=.1)
+        prompts = torch.tensor([[2, 1], [1, 2]])
+        attention = torch.tensor([[False, True], [True, True]])
+        ids, mask, loss = step(student, teacher, opt, prompts, torch.Generator(),
+                               max_new_tokens=3, attention_mask=attention, use_cache=True,
+                               use_rollout_log_probs=True)
+        self.assertEqual(mask.sum(1).tolist(), [1, 2])
+        self.assertEqual([x[0] for x in student.calls], ["prefill", "select", "decode", "forward"])
+        torch.testing.assert_close(teacher.calls[0][2][:, :2], attention)
+        self.assertAlmostEqual(loss.item(), 0.)

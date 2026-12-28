@@ -12,6 +12,8 @@ Keep the full interaction history while distinguishing policy actions from envir
     POSTTRAINLAB_TARGET=reference bash run-test 31
 """
 
+import torch
+
 from exercises._agentic_types import Rollout, Turn
 
 
@@ -77,3 +79,56 @@ def action_mask(roles):
         按来源判断，采样得到的 EOS 也是动作。 / A sampled EOS is still an action.
     """
     return roles == 1
+
+
+def collect_span_batch(envs, policy, max_turns):
+    """采集并右填充多条变长轨迹。 / Collect and right-pad variable-length trajectories.
+    每个环境返回非空 token 元组，策略接收完整扁平历史元组，返回非空动作元组。
+    Use the same stop rules as collect_rollout. reset and observations are nonempty ID tuples.
+    Pass each nonempty policy action tuple intact to env.step. Keep the final observation.
+    返回字典 / Return a dict padded to longest history L and most turns K in this batch:
+    input_ids [B,L] pad 0, roles [B,L] (0 prompt, 1 action, 2 observation, 3 padding),
+    bool attention_mask and action_mask [B,L], turn_ids [B,L] (zero-based on actions, -1 elsewhere),
+    rewards float [B,K] pad 0, bool turn_mask [B,K], terminated and truncated bool [B].
+    若环境列表为空、轮数不足 1 或片段为空则报错。 / Reject empty batches/spans or max_turns < 1.
+    """
+    if not envs or max_turns < 1:
+        raise ValueError("Need environments and a positive turn budget")
+    histories, roles, turns, rewards, ends = [], [], [], [], []
+    for env in envs:
+        history = list(env.reset())
+        if not history:
+            raise ValueError("Empty prompt")
+        role = [0] * len(history)
+        turn = [-1] * len(history)
+        scores = []
+        for t in range(max_turns):
+            action = policy(tuple(history))
+            if not action:
+                raise ValueError("Empty action")
+            obs, reward, done, truncated = env.step(action)
+            if not obs:
+                raise ValueError("Empty observation")
+            history.extend(action + obs)
+            role.extend([1] * len(action) + [2] * len(obs))
+            turn.extend([t] * len(action) + [-1] * len(obs))
+            scores.append(reward)
+            if done or truncated:
+                break
+        histories.append(torch.tensor(history))
+        roles.append(torch.tensor(role))
+        turns.append(torch.tensor(turn))
+        rewards.append(torch.tensor(scores, dtype=torch.float32))
+        ends.append(done)
+
+    def pad(rows, value):
+        return torch.nn.utils.rnn.pad_sequence(rows, batch_first=True, padding_value=value)
+
+    role = pad(roles, 3)
+    scores = pad(rewards, 0.)
+    lengths = torch.tensor([len(row) for row in rewards])
+    terminal = torch.tensor(ends, dtype=torch.bool)
+    return dict(input_ids=pad(histories, 0), roles=role, attention_mask=role.ne(3),
+                action_mask=action_mask(role), turn_ids=pad(turns, -1), rewards=scores,
+                turn_mask=torch.arange(scores.size(1)) < lengths[:, None],
+                terminated=terminal, truncated=~terminal)

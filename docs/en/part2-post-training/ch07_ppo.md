@@ -23,44 +23,44 @@ All four are outside the band; only two are flat. When a bad action becomes too 
 
 Why is the local correction strongest at the start?
 
-Write $b=\pi_{\theta_{\mathrm{old}}}$ for the frozen rollout policy and $p=\pi_\theta$ for the learner. At prefix $s_t=(x,y_{<t})$, if $b$ covers the support of $p$, multiply and divide by $b$ inside the action sum:
+Write $b=\pi_{\theta_{\mathrm{old}}}$ for the frozen rollout policy and $p=\pi_\theta$ for the learner. At prefix $s_t=(x,y_{\lt t})$, if $b$ covers the support of $p$, multiply and divide by $b$ inside the action sum:
 
-$$
+```math
 r_t=\frac{p(y_t\mid s_t)}{b(y_t\mid s_t)},\qquad
 \mathbb{E}_ {p}[f]=\mathbb{E}_ {b}[r_tf],\qquad
 \nabla_\theta r_t=r_t\nabla_\theta\log p(y_t\mid s_t).
-$$
+```
 
 With a frozen advantage as $f$, the unclipped surrogate gives a ratio-weighted score estimate. Initially $r_t=1$, but correct time weighting and an advantage estimate without gradient bias still matter.
 
 Consider a **new** trajectory with a fixed initial distribution and zero terminal value. Discounted old TD residuals telescope: intermediate values cancel, leaving new return minus old initial value. Writing $\bar{A}(s)=\sum_a p(a\mid s)A^b(s,a)$ gives
 
-$$
+```math
 J(p)-J(b)=\mathbb{E}_ {p}\left[\sum_{t=0}^{T-1}\gamma^t A^b(s_t,a_t)\right],
 \quad
 L_b=\sum_t\gamma^t\mathbb{E}_{s\sim d_t^b}[\bar{A}(s)].
-$$
+```
 
-$$
+```math
 J(p)-J(b)-L_b=\sum_t\gamma^t\sum_s(d_t^p(s)-d_t^b(s))\bar{A}(s).
-$$
+```
 
 Both factors vanish at the rollout policy, so for smooth finite-horizon policies with exact advantages the error is locally second order. If newly common prefixes have worse local advantages, the old batch can be optimistic. There is no observed ratio to clip on a missing prefix.
 
 One-sided clipping and the joint objective
 
-$$
+```math
 F(r,A)=\min(rA,\mathrm{clip}(r,1-\epsilon,1+\epsilon)A).
-$$
+```
 
 Positive advantages give $A\min(r,1+\epsilon)$; negative ones reverse the inequality and give $A\max(r,1-\epsilon)$. The plateau gradient is zero, the active gradient is $rA\nabla_\theta\log p$, and the generalized gradient at a kink is their convex hull. This lower-bounds the unclipped sample gain, not the true return.
 
 The textbook reward-level KL version maximizes this valid-token mean, with $V^{\star}$ denoting a frozen regression target here:
 
-$$
+```math
 \mathbb{E}_ {t}[F(r_t,\hat{A}_ {t})-c_1(V_\phi(s_t)-V_t^{\star})^2+c_2\mathcal{H}(p_t)],
 \qquad V_t^{\star}=V_t^{\mathrm{old}}+A_t^{\mathrm{raw}}.
-$$
+```
 
 The exercises additionally clip the critic: set $v_c=v_0+\mathrm{clip}(v-v_0,-\epsilon,\epsilon)$ and minimize $\frac{1}{2}\max((v-V^{\star})^2,(v_c-V^{\star})^2)$. Taking the smaller gain and larger error both discount apparent improvements.
 
@@ -70,20 +70,20 @@ k1/k2/k3 Estimator: Right value, right gradient?
 
 The reference $q=\pi_{\mathrm{ref}}$ stays fixed across batches. At a fixed prefix with shared positive support, set $u=q/p$ and $\ell=-\log u$:
 
-$$
+```math
 k_1=\ell,\qquad k_2=\frac{1}{2}\ell^2,\qquad k_3=u-1-\log u.
-$$
+```
 
 A draw of $k_1$ can be negative; $k_2$ is a local quadratic approximation. Since $\log u\le u-1$ and $\mathbb{E}_ {p}[u]=1$, $k_3$ is nonnegative and, like $k_1$, unbiased for the value of $D_{\mathrm{KL}}(p \parallel q)$. Yet with the draw fixed, $\nabla_\theta u=-ug$, hence
 
-$$
+```math
 \mathbb{E}_ {p}[\nabla_\theta k_3]=\mathbb{E}_ {p}[(1-u)g]=-\mathbb{E}_ {q}[g]
 =\nabla_\theta D_{\mathrm{KL}}(q \parallel p).
-$$
+```
 
-$$
+```math
 \nabla_\theta D_{\mathrm{KL}}(p \parallel q)=\mathbb{E}_p[(\ell+1)g]=\mathbb{E}_p[\ell g].
-$$
+```
 
 The difference is whether the sampling probabilities are differentiated. Adding $\beta k_3$ directly to the loss gives the first expected gradient on fresh draws. Subtracting $\beta\log(b/q)$ from rollout rewards and freezing them uses a log-ratio as a score weight at collection. Later epochs need reweighting to estimate current action expectations.
 
@@ -110,7 +110,11 @@ repeat epochs:
 
 ## 5. Hands-On Exercises & Self-Check
 
-In 09 check strict bounds against the table and give forbidden tokens zero entropy contribution. In 10 use `expm1` against cancellation and score only the last valid position. In 11 update the full batch each epoch, including the first EOS. With `bootstrap_truncated`, ignore scores on EOS-free rows and bootstrap from the old value after the final action. In 12 enumerate the vocabulary and compare values and gradients separately.
+In 11, `mini_batch_size` counts prompts per optimizer step. `micro_batch_size` controls gradient accumulation. If two chunks contain 2 and 6 valid tokens, divide both loss sums by 8 rather than averaging their means. Keep old scores, advantages and value targets fixed across epochs.
+
+In 09 check strict bounds against the table and give forbidden tokens zero entropy contribution. In 10 use `expm1` against cancellation and score only the last valid position. In 11 the default is one full batch per epoch, including the first EOS. With `bootstrap_truncated`, ignore scores on EOS-free rows and bootstrap from the old value after the final action. In 12 enumerate the vocabulary and compare values and gradients separately.
+
+Exercise 11: At each step, run the model and sample only unfinished rows in original order. Stop when none remain. Keep the first EOS 0 and pad to `T` with zeros and a false mask. Skip the reference forward when `beta=0` and vocabulary entropy when `entropy_coef=0`.
 
 - [09_ppo.py](../../../exercises/09_ppo.py) · [Tests](../../../tests/test_09_ppo.py) · [Reference](../../../reference/09_ppo.py)
   `ppo_policy_loss`, `ppo_value_loss`, `masked_entropy`, `clip_fractions`
@@ -120,6 +124,8 @@ In 09 check strict bounds against the table and give forbidden tokens zero entro
   `ppo_step`
 - [12_kl_gradients.py](../../../exercises/12_kl_gradients.py) · [Tests](../../../tests/test_12_kl_gradients.py) · [Reference](../../../reference/12_kl_gradients.py)
   `kl_objectives`, `reward_kl_surrogate`
+
+11 defaults to full batches. For five prompts, `mini_batch_size=3` and `micro_batch_size=2`, update twice per epoch: `(2+1), (2)`. Backpropagate each chunk sum divided by its entire mini-batch’s valid token count. `shuffle=True` permutes prompts without refreshing old scores or advantages.
 
 From the repository root, test your implementation:
 

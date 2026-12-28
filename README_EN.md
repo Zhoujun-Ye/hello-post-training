@@ -17,18 +17,14 @@
 
 </div>
 
-## Why Hello Post-Training?
+**Learn LLM post-training by implementing it in PyTorch.** Follow 29 bilingual chapters and 38 CPU exercises from RLHF and RLVR to agentic RL. No model weights or datasets required.
 
-A multi-GPU recipe in `trl` or `verl` can get training running while leaving one question unanswered: which tokens changed the gradient? Here you build each loss, mask, KL estimator and credit assignment update from scratch on a laptop CPU. Small tensors let you check both values and gradients by hand.
-
-| Dimension | Heavy RL Frameworks (`trl` / `verl`) | Hello Post-Training |
+| Start with a question | Read | Try it |
 | :--- | :--- | :--- |
-| **Hardware** | Multi-GPU clusters, model weights & datasets | **CPU-only**, zero downloads, full suite < 1s |
-| **Transparency** | Deep wrappers hide clipping, masks & KL details | **38 from-scratch PyTorch exercises**, token-level clarity |
-| **Feedback Loop** | Hours of training before spotting a collapsed run | **188 unit tests + 4 demos**, exposing exact edge cases |
-| **Theory ↔ Code** | Papers and production scripts drift apart | **29 chapters + Appendix A (ZH/EN)** linked 1:1 to code |
-
-All you need is familiarity with PyTorch tensors and `backward()`. **No GPU, model weights or datasets required.**
+| Why does a short answer get more gradient per token? | [GRPO vs. DAPO](#ch-10) | [Compare several objectives](examples/02_rlvr_compare.py) |
+| Can you split a batch without changing the gradient? | [PPO](#ch-7) | [Accumulate gradients](exercises/11_ppo_step.py) |
+| Which tokens in a tool call should train the policy? | [Observation masking](#ch-18) | [Inspect action masks](examples/03_agentic_mask_effect.py) |
+| Can more accepted answers lead to worse Pass@1? | [Search and distillation](#ch-28) | [Test a misleading verifier](examples/04_search_distill_loop.py) |
 
 > **Try a question first.** Two answers to one prompt both score 9. Two answers to another prompt score 0 and 2. Which of the four answers has the highest GRPO group advantage?
 
@@ -94,7 +90,7 @@ Omit the number to run all tests. For example, `POSTTRAINLAB_TARGET=reference ba
 
 </details>
 
-**CPU walkthroughs (< 1s each, see [examples/README.md](examples/README.md))**
+**CPU walkthroughs (see [examples/README.md](examples/README.md))**
 
 ```bash
 .venv/bin/python examples/02_rlvr_compare.py

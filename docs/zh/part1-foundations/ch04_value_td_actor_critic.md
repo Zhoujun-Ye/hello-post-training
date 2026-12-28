@@ -6,7 +6,7 @@
 
 全局基线在刚读完题和已经算出关键一步时，给出的预测完全一样。我们能不能换个问法：**写下这个 token 后，答案的前景改善了多少？** 在 Actor-Critic 中，Actor $\pi_\theta$ 负责选 token，Critic $V_\phi$ 预测按这个 Actor 继续写能拿多少分，而非理想解题者能拿多少分。
 
-价值模型常从 SFT 或奖励模型检查点初始化，用线性标量头替代词表投影。第 $t$ 步的输入必须对应动作 $A_t=y_t$ **之前**的 $S_t=(x,y_{<t})$。与给最终答案打分的奖励模型不同，它得从没写完的文本预测未来。
+价值模型常从 SFT 或奖励模型检查点初始化，用线性标量头替代词表投影。第 $t$ 步的输入必须对应动作 $A_t=y_t$ **之前**的 $S_t=(x,y_{\lt t})$。与给最终答案打分的奖励模型不同，它得从没写完的文本预测未来。
 
 ## 直觉与图解
 
@@ -30,32 +30,32 @@ MC return            1       1       1
 
 对完整的 on-policy 轨迹，$G_t$ 的条件均值是 $V^\pi(S_t)$。用平方误差就能学这个均值，因为 $\mathbb{E}[(v-G_t)^2/2\mid S_t]$ 对 $v$ 的导数是 $v-\mathbb{E}[G_t\mid S_t]$。对所有前缀拟合，得到
 
-$$
+```math
 \mathcal{L}_ {\mathrm{MC}}(\phi)=\frac{1}{2}\mathbb{E}_ {\tau\sim\pi}
 \left[\sum_{t=1}^T(V_\phi(S_t)-G_t)^2\right].
-$$
+```
 
 TD(0) 只采样 Bellman 方程的第一步，把余下回报换成预测值。用当前估计构造学习目标，称为自举（Bootstrapping）。简记 $V_t=V_\phi(S_t)$，真正终止时令 $V_{T+1}=0$。
 
-$$
+```math
 Y_t=r_t+\gamma V_{t+1},\qquad \delta_t^V=Y_t-V_t.
-$$
+```
 
 比较两种目标时，固定 $S_t=s$，记 $\mu=\mathbb{E}[Y\mid s]$。把 $Y-V^\pi(s)$ 拆作 $Y-\mu$ 和 $\mu-V^\pi(s)$，平方展开后交叉项均值为零，得到
 
-$$
+```math
 \mathbb{E}[(Y-V^\pi(s))^2\mid s]
 =\mathrm{Var}(Y\mid s)+(\mu-V^\pi(s))^2.
-$$
+```
 
 MC 没有偏差，却要承受后面所有随机决策的波动。TD 只用这一步采到的奖励和后继状态，通常能降低噪声。代价是什么？令 $e=V_\phi-V^\pi$，代入后精确的 Bellman 项抵消：
 
-$$
+```math
 \mathbb{E}[Y_t\mid s]-V^\pi(s)
 =\mathbb{E}[r_t+\gamma V^\pi(S_{t+1})\mid s]-V^\pi(s)
 +\gamma\mathbb{E}[e(S_{t+1})\mid s]
 =\gamma\mathbb{E}[e(S_{t+1})\mid s].
-$$
+```
 
 偏差平方要先对误差**求均值再平方**，而非先平方再平均。后继状态的误差可能正负抵消，让当前状态的平均预测很准，却仍会误导动作选择。
 
@@ -63,31 +63,31 @@ $$
 
 半梯度 TD 在本次更新中冻结目标。由于 $\nabla_\phi\mathrm{sg}[Y_t]=0$，链式法则给出
 
-$$
+```math
 L_{\mathrm{TD}}=\frac{1}{2}(\mathrm{sg}[Y_t]-V_t)^2,\quad
 \nabla_\phi L_{\mathrm{TD}}=-\delta_t^V\nabla_\phi V_t,\quad
 \phi\gets\phi+\alpha_v\delta_t^V\nabla_\phi V_t.
-$$
+```
 
 正的 TD Error 会拉高当前预测，不会沿着目标分支反向压低下一步预测。半梯度法在可表示的函数范围内追求 Bellman 回推的一致性（投影不动点）。另一个目标是最小化 Bellman 残差均方，它要求**先平均再平方**：
 
-$$
+```math
 L_{\mathrm{BR}}=\frac{1}{2}\mathbb{E}[(\mathbb{E}[\delta_t^V\mid S_t])^2].
-$$
+```
 
 固定采样策略，记 $D_t=\nabla_\phi V_t$，$\delta=\delta_t^V$。对条件均值求导，会出现两个条件均值的乘积：
 
-$$
+```math
 \nabla_\phi L_{\mathrm{BR}}=\mathbb{E}\left[
 \mathbb{E}[\delta\mid S_t](\gamma\mathbb{E}[D_{t+1}\mid S_t]-D_t)\right].
-$$
+```
 
 若直接去掉停止梯度，单样本导数为 $\delta(\gamma D_{t+1}-D_t)$。把乘积的条件期望拆成均值乘积与协方差之和：
 
-$$
+```math
 \mathbb{E}[\nabla_\phi(\delta^2/2)]-\nabla_\phi L_{\mathrm{BR}}
 =\gamma\mathbb{E}[\mathrm{Cov}(\delta,D_{t+1}\mid S_t)].
-$$
+```
 
 这就是双重采样（double sampling）问题。若从同一前缀独立采两次下一步，分别估计两个因子，就能消掉这项协方差。拼接是确定的还不够，因为抽到的 token 仍然是随机的。
 
@@ -97,17 +97,17 @@ $$
 
 用样本更新时，统一写成 $Q(s,a)\gets Q(s,a)+\alpha[Y-Q(s,a)]$。若后继 $s'$ 未终止，目标决定了我们在评估哪种策略：
 
-$$
+```math
 Y_{\mathrm{SARSA}}=r+\gamma Q(s',a'),\qquad a'\sim\pi(\cdot\mid s').
-$$
+```
 
-$$
+```math
 Y_{\mathrm{Expected\ SARSA}}=r+\gamma\sum_b\pi(b\mid s')Q(s',b).
-$$
+```
 
-$$
+```math
 Y_{\mathrm{Q\text{-}learning}}=r+\gamma\max_b Q(s',b).
-$$
+```
 
 终止时三者都只用 $r$。固定转移和价值表后，Expected SARSA 消除了抽取下一动作的噪声，均值不变。Q-learning 则把后续策略换成了贪心策略；只要相关动作有足够覆盖，就可以从探索性行为中学习。
 
@@ -115,11 +115,11 @@ $$
 
 **优势估计定理。** 若 Critic 精确，固定状态和动作，TD 误差前两项的条件均值就是 $Q^\pi$ 的一步展开：
 
-$$
+```math
 \mathbb{E}[\delta_t^V\mid s,a]
 =r(s,a)+\gamma\sum_{s'}P(s'\mid s,a)V^\pi(s')-V^\pi(s)
 =Q^\pi(s,a)-V^\pi(s)=A^\pi(s,a).
-$$
+```
 
 条件期望内 $g_t=\nabla_\theta\log\pi_\theta(A_t\mid S_t)$ 已经确定，所以 $\mathbb{E}[g_t\delta_t^V]=\mathbb{E}[g_t A^\pi(S_t,A_t)]$。这样，同一个残差可以用两次，配上不同的导数：
 

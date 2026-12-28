@@ -24,36 +24,36 @@ GRPO 给每份回答相同的归约权重，后两者给每个有效 token 相�
 
 **1. Clip-Higher。** 在相同前缀下，旧概率 $p_0$ 增加 $\Delta p$，则 $r=\pi_\theta/\pi_{\theta_{\mathrm{old}}}=1+\Delta p/p_0$。从 0.01 到 0.0125 与从 0.50 到 0.5025，绝对增量相同，比值却是 1.25 和 1.005。
 
-$$
+```math
 F_{a,b}(r,A)=\min(rA,\mathrm{clip}(r,1-a,1+b)A).
-$$
+```
 
 令 $a=0.2,b=0.28$，正优势的稀有 token 在 1.25 仍有梯度，而对称 0.2 已压平。负优势的下界仍是 0.8。扩大的是探索动作继续获得强化的空间，不是硬性概率约束。
 
-**2. Dynamic Sampling。** 用正确性 $c_i\in\lbrace0,1\rbrace$ 判断是否保留组，事件为 $E=\lbrace0<\sum_i c_i<G\rbrace$。给定题目独立采样，单次通过概率为 $p_x$。扣除全对、全错，用 Bayes 公式得
+**2. Dynamic Sampling。** 用正确性 $c_i\in\lbrace0,1\rbrace$ 判断是否保留组，事件为 $E=\lbrace0\lt \sum_i c_i\lt G\rbrace$。给定题目独立采样，单次通过概率为 $p_x$。扣除全对、全错，用 Bayes 公式得
 
-$$
+```math
 q_G(x)=1-p_x^G-(1-p_x)^G,\qquad
 p_{\mathrm{eff}}(x)=\frac{p_{\mathcal{D}}(x)q_G(x)}{\mathbb{E}_ {x'\sim p_{\mathcal{D}}}[q_G(x')]}.
-$$
+```
 
 每次换新题，平均要采 $1/\mathbb{E}[q_G]$ 组才能留一组。两类题原本等概率，$G=2$，通过率分别为 0.5 和 0.9，接受率为 0.5 和 0.18。保留组中前者占 $0.5/0.68\approx74$%。这个分布会随策略变化。
 
 **3. Token 级归约。** 对保留组中的回答集合 $I$，设 $L_i$ 为有效长度，$A_i$ 为逐题标准化后的优势。不加参考 KL，最大化
 
-$$
+```math
 J_{\mathrm{DAPO}}=\mathbb{E}\left[
 \frac{\sum_{i\in I}\sum_{t=1}^{L_i} F_{a,b}(r_{i,t},A_i)}
 {\sum_{i\in I}L_i}\right].
-$$
+```
 
 整个保留批次只除一次。若两个微批有 10 和 90 个有效 token，合并均值要按 1:9 加权，不能各占一半。
 
-**4. 超长奖励塑形。** 硬截断容易把“还没写完”和“推理错误”混在一起。设上限 $T$、窗口 $0<W\le T$，用连续斜坡提前给出长度代价：
+**4. 超长奖励塑形。** 硬截断容易把“还没写完”和“推理错误”混在一起。设上限 $T$、窗口 $0\lt W\le T$，用连续斜坡提前给出长度代价：
 
-$$
+```math
 P(L)=\mathrm{clip}\left(\frac{T-W-L}{W},-1,0\right),\qquad R_i=\mathrm{score}_i+P(L_i).
-$$
+```
 
 $T=100,W=20$ 时，长度 80、90、100、110 的惩罚分别是 0、-0.5、-1、-1。用 $R_i$ 算优势，不对离散长度求导。窗口越宽，越短的答案也可能受罚。
 
@@ -72,19 +72,19 @@ if any_survivors:
 
 保留组均值基线，不除标准差，恢复对称裁剪。单组目标为
 
-$$
+```math
 D_i=R_i-\bar{R},\qquad
 J_{\mathrm{Dr.GRPO}}=\mathbb{E}\left[
 \frac{1}{GT}\sum_i\sum_{t=1}^{L_i} F_{\epsilon,\epsilon}(r_{i,t},D_i)\right].
-$$
+```
 
 在活动分支起点，$\nabla_\theta r=\nabla_\theta\log\pi_\theta$。把三种目标都写成 score 的加权和，令 $A_i=D_i/(\hat{\sigma}+\delta)$，单组系数依次为
 
-$$
+```math
 w_{i,t}^{\mathrm{GRPO}}=\frac{A_i}{G L_i},\qquad
 w_{i,t}^{\mathrm{DAPO}}=\frac{A_i}{\sum_j L_j},\qquad
 w_{i,t}^{\mathrm{Dr.GRPO}}=\frac{D_i}{GT}.
-$$
+```
 
 把所有回答长度翻倍但仍在上限内，DAPO 的每步系数减半，Dr. GRPO 不变。再看二元奖励，$\sum_i D_i^2/G=\hat{p}(1-\hat{p})$，中等难度组的中心化信号均方最大。标准化会把非退化组的均方拉到接近一。这与是否做长度归约是两个独立选择。
 
@@ -100,12 +100,16 @@ $$
 
 20 比较固定轨迹，先做筛选、DAPO、Dr. GRPO 和长度惩罚，GSPO 与 CISPO 留待后文。21 字典用 `acc` 筛选、`score` 计分；单张量看原始分数变化。`length_window=0` 关闭惩罚。备用批次耗尽后，空位保留原行、优势归零；全拒则跳过更新。22 分母是 `B*G*T`，不是掩码之和。
 
+练习 21、22：每步按原顺序仅对未结束行前向并抽样，全部结束即停。保留首个 EOS 0，其后补零至 `T`，填充位置的 mask 为假。21 在补位后、训练前只收集合格组。若 4 组只保留 2 组，每轮可微前向只处理 `2*G` 条回答，但返回的张量仍保留 4 组。不要用优势是否为零判断资格。
+
 - [20_rlvr_variants.py](../../../exercises/20_rlvr_variants.py) · [测试](../../../tests/test_20_rlvr_variants.py) · [参考实现](../../../reference/20_rlvr_variants.py)
   `informative_groups`, `dapo_loss`, `dr_grpo_loss`, `gspo_loss`, `cispo_loss`, `overlong_penalty`
 - [21_dapo_step.py](../../../exercises/21_dapo_step.py) · [测试](../../../tests/test_21_dapo_step.py) · [参考实现](../../../reference/21_dapo_step.py)
   `dapo_step`
 - [22_dr_grpo_step.py](../../../exercises/22_dr_grpo_step.py) · [测试](../../../tests/test_22_dr_grpo_step.py) · [参考实现](../../../reference/22_dr_grpo_step.py)
   `dr_grpo_step`
+
+21 的 `reserve` 可按需产生 `(prompts, verifier, attention_mask)`，补位时连同左填充掩码一起移动，满批即停。21、22 都支持缓存生成。分块反传时 21 用合格组的有效词元数，22 用当前 mini-batch 的提示数乘 `G*T`，不要按 micro-batch 等权平均。
 
 在仓库根目录测试自己的实现：
 

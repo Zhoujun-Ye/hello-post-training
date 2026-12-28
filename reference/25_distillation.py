@@ -58,29 +58,31 @@ def opd_reverse_kl(student_logits, teacher_logits, mask, ids=None):
 
 
 @torch.no_grad()
-def mopd_token_advantages(old, teacher, teacher_ids, mask):
-    """按样本选择教师。 / Route each example to one teacher.
+def mopd_token_advantages(old, input_ids, teachers, teacher_ids, mask):
+    """先按领域路由，再由冻结教师打分。 / Route by domain before scoring.
 
     公式与步骤 / Formula & Steps
-        每行取指定教师的采样词元对数概率减去旧学生值。 / Use selected teacher minus old student log-probs for sampled tokens.
+        按 teacher_ids 分组，教师只给本组打分。恢复原行序后，逐动作计算教师减旧学生。
+        Group by teacher_ids, score each group, restore row order, then subtract old.
 
     参数与形状 / Args & Shapes
-        old: [B,T]; teacher: [B,D,T]，每行 D 位教师 / D teachers per row.
-        teacher_ids: 整数 / integer [B]; mask: bool [B,T]，标记动作 / marks actions.
+        input_ids: 学生完整轨迹 / student rollouts [B,T+1]; teacher_ids: integer [B] in [0, len(teachers)).
+        teachers[d](ids): 输入 [N,T+1]，返回后 T 个词元在各自前缀下的对数概率 [N,T]。
+        Each scorer maps [N,T+1] to log-probs for ids[:,1:] given their prefixes, matching old's dtype and device.
+        old: 旧学生对数概率 / old student log-probs [B,T]; mask: bool [B,T] (动作 / actions).
 
     返回 / Returns
-        脱离计算图的优势 [B,T]。 / Detached advantages [B,T].
+        按原行序返回脱图的局部权重，非动作置零。 / Detached local weights [B,T], zero on non-actions.
 
     约束与边界 / Rules & Edge Cases
-        非动作置零，不平均教师，不反传。 / Zero non-actions; no teacher averaging or backpropagation.
-
-    提示 / Hint
-        这是局部权重，不是精确序列 KL 梯度。 / This local weight is not the exact sequence-KL gradient.
+        禁用梯度，每位教师只对分到的样本调用一次，跳过空组。
+        Under no_grad, call each active scorer once on its own rows only. Skip empty groups.
     """
-    rows = torch.arange(old.size(0), device=old.device)
-    # Pair each row with its own teacher index, not all teacher indices.
-    chosen_teacher = teacher[rows, teacher_ids]
-    return opd_token_advantages(old, chosen_teacher, mask)
+    chosen = torch.empty_like(old)
+    for d in teacher_ids.unique().tolist():
+        rows = teacher_ids == d
+        chosen[rows] = teachers[d](input_ids[rows])
+    return opd_token_advantages(old, chosen, mask)
 
 
 @torch.no_grad()

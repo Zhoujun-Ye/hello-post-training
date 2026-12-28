@@ -133,3 +133,32 @@ def tree_grpo_advantages(returns, mask, std_eps=1e-6):
 
     # Pool the last two axes for the prompt baseline, not a mean of tree scores.
     return standardize(-1) + standardize((-2, -1))
+
+
+def sample_tree(prefix, expand, evaluate, generator, max_depth):
+    """从共同前缀采样分支，按根边汇总。 / Sample a finite tree and score its root edges.
+    expand(prefix_tuple, generator) returns ordered distinct next IDs, empty at a leaf.
+    Visit depth-first under no_grad. At max_depth new tokens or a leaf, call evaluate(tuple)
+    once. Do not expand beyond the budget. Require positive depth and at least one root child.
+    按根子节点分行，叶子不足补零。 / Return root child IDs [K], float32 leaf returns
+    and bool mask [K,S] padded with zeros, and tree_branch_advantages [K].
+    """
+    if max_depth < 1:
+        raise ValueError("Expected positive depth")
+
+    def leaves(path, depth):
+        children = list(expand(path, generator)) if depth < max_depth else []
+        if not children:
+            yield float(evaluate(path))
+        for token in children:
+            yield from leaves(path + (token,), depth + 1)
+
+    with torch.no_grad():
+        roots = list(expand(prefix, generator))
+        if not roots:
+            raise ValueError("No branches")
+        rows = [torch.tensor(list(leaves(prefix + (token,), 1)), dtype=torch.float32)
+                for token in roots]
+        returns = torch.nn.utils.rnn.pad_sequence(rows, batch_first=True)
+        mask = torch.arange(returns.size(1)) < torch.tensor([len(row) for row in rows])[:, None]
+        return torch.tensor(roots), returns, mask, tree_branch_advantages(returns, mask)
