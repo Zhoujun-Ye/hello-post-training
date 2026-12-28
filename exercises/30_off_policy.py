@@ -68,10 +68,10 @@ def corrected_ppo_loss(new: Tensor, old: Tensor, rollout: Tensor, mask: Tensor,
 
 
 def off_policy_step(actor, engine, optimizer, prompt_ids, verify, generator, *,
-                    max_new_tokens, epochs=2, cap=2., clip_eps=.2):
+                    attention_mask, max_new_tokens, epochs=2, cap=2., clip_eps=.2):
     """离策略更新。 / Run a corrected rollout and learner update.
     用独立采样引擎生成一次，更新前用训练模型冻结重算一次，每轮重新计分并更新。
-    Unpadded prompts [B,P]. Under no_grad sample the engine at temperature 1 with the
+    Left-padded prompts and bool attention_mask [B,P]. Use cached decoding as in 04. Under no_grad sample the engine at temperature 1 with the
     given generator, active rows only, EOS 0 included then zero padding to T=max_new_tokens.
     Call verify(ids, mask) once for [B] scores, broadcast over valid tokens as advantages.
     Rescore once with the initial actor under no_grad. Freeze both sets of log-probs.

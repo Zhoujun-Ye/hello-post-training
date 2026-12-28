@@ -1,29 +1,33 @@
-**简体中文** · [English](../../en/part3-agentic-rl/ch18_agentic_pomdp.md) · [返回教程目录](../README.md) · [返回仓库主页](../../../README.md)
+**简体中文** · [English](../../en/part3-agentic-rl/ch18_agentic_pomdp.md) · [教程目录](../README.md) · [仓库主页](../../../README.md)
 
 # 第 18 章 · 智能体 POMDP 与观测掩码
 
-## 1. 本章导读与核心问题
+> [!NOTE]
+> **核心问题**：测试报错救了整局，为什么还要把报错从预测目标里去掉？
+>
+> **学习目标**：用贝叶斯更新解释查询价值，从轨迹概率推出动作掩码。
+>
+> **先修与练习**：第 2、3、17 章；练习 31a、31b。
+>
+> **预计用时**：35 分钟。
+
+## 1. 为什么需要它？一个真实场景
 
 测试返回 `expected 4, got 3`，智能体改了边界条件，测试通过。**成功以后，模型应该更倾向于输出这行报错，还是更善于根据报错改代码？** 要回答这个问题，先别看哪些词重要，先看每个 token 是谁采样的。
 
+把回放停在报错前一帧。此时模型能选择的是 `run tests`，不能选择测试会打印 3 还是 4。再往后放一帧，刚才不能选的数字却成了决定怎么改代码的线索。**同一条日志，在两个时刻扮演了不同角色。**
+
 单轮 RLVR 把整段回答当成一个动作，就得到 contextual bandit。即使写了 32K 个 token，中途也没有新证据。Agentic RL 中，一条很短的查询就能改变下一步决策。此时一道训练题除了指令，还要配初始状态、工具和验证器。
 
-## 2. 直觉与图解
+## 2. 一图看懂与直觉推导
 
-```mermaid
-flowchart LR
- X["指令 x (0)"] --> A["运行测试 (1)"] --> O["失败日志 (0)"] --> B["修改并提交 (1)"] --> V["验证器: 0 或 1"]
- classDef act fill:#ccfbef,stroke:#087568,color:#123
- classDef obs fill:#fff1ca,stroke:#bf8100,color:#123
- class A,B act
- class O obs
-```
+![图 11：提示、工具输出与策略动作交替出现；动作和采样 EOS 参与损失](../../../assets/figures/fig11_agentic_pomdp_mask.svg)
 
-括号里是 **Action Mask**，不是奖励。把每个框展开成 token，逐个重复对应的位。采样出的 EOS 属于智能体，框架插入的分隔符不属于。哪怕文本相同，掩码也可以相反。
+从左到右读两遍。第一遍读内容：运行测试、读报错、改代码、确认通过、提交。第二遍只读下面的数字：`0, 1, 0, 1, 0, 1` 是动作掩码，不是奖励。每段展开成几个 token，就重复几次对应的位。最后的 EOS 是采样得到的，框架插入的分隔符则不是。
 
 假设解析器和计数器出错的先验概率各半。若计数器有错，诊断有九成概率指向它；若解析器有错，只有一成概率误指计数器。看到指向计数器的报告后，计数器出错的后验概率是 $0.9/(0.9+0.1)=0.9$。磁盘没变，但若选对模块就能修好，一次修复的把握已从五成升到九成。
 
-## 3. 核心数学与算法
+## 3. 核心数学与算法拆解
 
 ### 历史与 Belief State
 
@@ -47,7 +51,9 @@ b_{k+1}(s')=\frac{F_k(o_k,s')}{\sum_u F_k(o_k,u)}.
 
 这就是贝叶斯更新：只保留与实际回复相符的切片，再归一化。它描述可利用的信息，不要求程序真的枚举所有仓库。
 
-### 轨迹分解（Trajectory Factorization）
+### 把策略与环境分开
+
+沿着一条可能的仓库状态路径走。先抽取初始状态，每轮再依次问：策略选了什么？环境返回了什么，又把工作区变成什么样？
 
 ```math
 P_\theta(\tau,s_{1:T+1}\mid x)=b_1(s_1)
@@ -61,12 +67,16 @@ P_\theta(\tau\mid x)=\prod_{k=1}^T
 \pi_\theta(a_k\mid h_k)P_{\mathcal{E}}(o_k\mid h_k,a_k).
 ```
 
+### 为什么梯度只在动作上求和
+
 从 $b_1$ 归纳可知，**固定**历史和动作后，第二项没有策略参数。换策略仍会改变哪些历史更常出现。对固定奖励和 $J=\mathbb{E}[R(\tau)]$，利用 $\nabla P=P\nabla\log P$，再将每轮动作自回归展开：
 
 ```math
-\nabla_\theta J=\mathbb{E}[R(\tau)\nabla_\theta\log P_\theta(\tau\mid x)],\qquad
-\nabla_\theta\log P_\theta(\tau\mid x)=
+\begin{aligned}
+&\nabla_\theta J=\mathbb{E}[R(\tau)\nabla_\theta\log P_\theta(\tau\mid x)], \\
+&\nabla_\theta\log P_\theta(\tau\mid x)=
 \sum_{k=1}^T\sum_{j=1}^{|a_k|}\nabla_\theta\log\pi_\theta(a_{k,j}\mid h_k,a_{k,\lt j}).
+\end{aligned}
 ```
 
 展平为 $z_{1:L}$。动作位置的条件平均得分为 $\sum_v\nabla_\theta\pi_\theta(v\mid z_{\lt t})=\nabla_\theta 1=0$。乘上只依赖前缀的基线 $c$ 仍为零，故有精确等式
@@ -78,7 +88,20 @@ P_\theta(\tau\mid x)=\prod_{k=1}^T
 
 实践中常用组内或轮级优势估计替换括号里的差值。若基线含当前动作自己的回报，就不能直接套用上面的零均值证明。
 
-## 4. 常见陷阱与工程洞察
+式中的 $m_t$ 回答“这是谁写的”，$R-c$ 回答“比预期好多少”。把二者分开，就不会因为一段日志格外有用而把它标成动作。
+
+| 来源 | 角色 | 可作后续上下文 | 作为预测目标 |
+| --- | --- | --- | --- |
+| 提示或控制符 | 0 | 是 | 否 |
+| 策略动作（含采样 EOS） | 1 | 是 | 是 |
+| 工具观测 | 2 | 是 | 否 |
+| 右填充 | 3 | 否 | 否 |
+
+## 4. 工程实战与常见踩坑
+
+- [ ] 挑出两个 ID 都是 0 的位置，确认采样 EOS 与填充的掩码不同。
+- [ ] 对照最后一条日志和下一动作，检查预测目标有没有错移一位。
+- [ ] 回放时保留原始工具输出，别用更新后的工具重新拼历史。
 
 > [!WARNING]
 > Observation Masking 去掉的是预测目标，不是对日志的注意力。后续动作的损失仍能通过日志的表示反传。掩码要对齐**目标 token**，而非前一位的 logits。
@@ -89,25 +112,71 @@ P_\theta(\tau\mid x)=\prod_{k=1}^T
 > [!NOTE]
 > 固定的计划、执行、复核流程能扶稳弱策略，也可能禁止它立刻回退。隔离和安全约束必须保留，排查顺序则尽量让策略自己学。
 
-## 5. 动手练习与自测
+## 5. 动手实现与互动自测
+
+### 练习 31：把交互装进一个批次
 
 [31_agentic_rollout.py](../../../exercises/31_agentic_rollout.py) · [测试](../../../tests/test_31_agentic_rollout.py) · [参考实现](../../../reference/31_agentic_rollout.py)
 
-在 `collect_rollout` 中，先对 `max_turns < 1` 抛出 `ValueError`，再重置一次。策略接收不可变的完整历史，最后一次转移也要保留。任一结束标志或预算上限都应停止；真实终止优先，否则耗尽预算算截断。只使用提供的内存对象。
+**31a `action_mask(roles)`。** 整数角色张量 `[B,T]` 只选角色 1，返回同形布尔掩码。`[0,1,2,1,3]` 对应 `[False,True,False,True,False]`。
 
-`action_mask` 返回布尔型 `[B,T]`：角色 `[0,1,2,1,3]` 应得到 `[False,True,False,True,False]`（控制、动作、工具、采样 EOS、填充）。
+**31b `collect_span_batch(envs, policy, max_turns)`。** 只用传入的内存对象。
 
-31c `collect_span_batch` 将动作、观测作为变长元组，环境接收完整动作。右填充后用 `roles` 区分提示、动作、观测和填充。动作里的 0 仍参与训练，填充的 0 不参与；`turn_ids` 在非动作位置为 -1。
+1. 空批次或 `max_turns < 1` 在重置前就抛出 `ValueError`。每个环境只 `reset()` 一次。初始提示、动作、观测都是非空的变长 token ID 元组，遇到空片段也报错。
+2. 策略收到完整、扁平、不可变的历史元组。把它返回的整个动作元组交给 `env.step(action)`，追加动作和观测，记录奖励与两个结束标志。最后一次观测也要留。
+3. 任一标志为真或轮数耗尽就停。真实终止优先，即使两个标志同时为真；否则环境截断或用尽轮数都算截断。按批内最长历史 `L` 和最多实际轮数 `K` 右填充，返回字典：
+
+| 键 | 形状 | 内容 |
+| --- | --- | --- |
+| `input_ids`、`roles` | `[B,L]` | ID 补 0；角色为提示或控制符 0、动作 1、观测 2、填充 3 |
+| `attention_mask`、`action_mask` | `[B,L]` | 布尔，分别为 `roles != 3` 和 `roles == 1` |
+| `turn_ids` | `[B,L]` | 动作轮从 0 起，其余为 -1 |
+| `rewards`、`turn_mask` | `[B,K]` | 浮点奖励补 0，布尔掩码仅标实际轮 |
+| `terminated`、`truncated` | `[B]` | 两个互斥的布尔标志 |
 
 ```bash
-bash run-test 31
+POSTTRAINLAB_TARGET=exercises bash run-test 31
 ```
 
-1. 为什么即时奖励为零的读取操作能改变下一步最优动作？
-2. 若策略能额外看到历史中没有记录的隐藏文件，推导中哪一步不再成立？
+### 互动自测
 
-## 6. 延伸阅读与导航
+**自测 1。** 为什么即时奖励为零的读取操作能改变下一步最优动作？
+
+<details>
+<summary>查看解答</summary>
+
+读取改变了对隐状态的信念。报告把计数器出错的概率从 0.5 推到 0.9；即使读取本身不给分，下一次修复也更可能选对模块。
+
+</details>
+
+**自测 2。** 若策略能额外看到历史中没有记录的隐藏文件，推导中哪一步不再成立？
+
+<details>
+<summary>查看解答</summary>
+
+给定历史后，动作与隐状态不再条件独立。不同隐状态路径未必共享同一个策略因子，不能直接提出求和号；要把额外输入也纳入决策历史。
+
+</details>
+
+**自测 3。** 提示 `(8,9)`，第一次动作 `(1,0)`，回复 `(4,)`。第二次调用策略时，它会看到什么？
+
+<details>
+<summary>查看解答</summary>
+
+`(8,9,1,0,4)`。环境一次收到整个 `(1,0)`。两个动作 token 的轮号都是 0，动作掩码都为真。末尾的 4 是观测，轮号为 -1，仍然参与注意力计算。
+
+</details>
+
+## 6. 本章小结与延伸阅读
+
+- 历史记录看到的证据，信念描述哪些隐状态仍有可能。
+- 固定历史后，环境回复不贡献策略的对数梯度项。
+- 按来源标注目标，保留后续动作需要的上下文。
+
+现在能找出谁写了补丁了。第 19 章再查一件事：通过测试的，真是这次写的补丁吗？
 
 [ReAct](https://arxiv.org/abs/2210.03629) · [REINFORCE](https://people.cs.umass.edu/~barto/courses/cs687/williams92simple.pdf) · [ALGORITHMS.md](../../../ALGORITHMS.md)
 
-[上一章 · 17](../part2-post-training/ch17_rl_systems_infra.md) · [下一章 · 19](ch19_agentic_environments.md)
+---
+
+[上一章 · 17](../part2-post-training/ch17_rl_systems_infra.md) · [教程目录](../README.md) · [下一章 · 19](ch19_agentic_environments.md)

@@ -20,8 +20,8 @@ from ._rollout import generate, optimize, score
 
 def cispo_step(actor, optimizer, prompt_ids, verify, generator, *,
               group_size, max_new_tokens, temperature=1., epochs=2, max_ratio=1.2,
-              attention_mask=None, use_cache=False,
-              mini_batch_size=None, micro_batch_size=None, shuffle=False):
+              attention_mask,
+              mini_batch_size, micro_batch_size, shuffle=False):
     """采样后用固定回答训练 CISPO。 / Train CISPO on a fixed rollout batch.
 
     公式与步骤 / Formula & Steps
@@ -43,17 +43,17 @@ def cispo_step(actor, optimizer, prompt_ids, verify, generator, *,
         4. 每个 mini-batch 更新一次。 / Step once per mini-batch.
 
     生成与回放 / Generation and replay
-        attention_mask: 可选布尔左填充掩码 [B,P]，每行至少一个有效词元。回放拼接回答掩码。
-        If supplied, pass the left-padding mask extended with valid response positions as
+        attention_mask: 布尔左填充掩码 [B,P]，每行至少一个有效词元。回放拼接回答掩码。
+        Pass the left-padding mask extended with valid response positions as
         attention_mask= to every full forward, sliced to the input width. Reject empty or gapped prompts.
-        use_cache=True 时先预填充，之后仅输入最新词元，按存活行同步缩减缓存。
+        先预填充，之后仅输入最新词元，按存活行同步缩减缓存。
         Cached generation: prefill(ids, mask), then decode(last_ids [N,1], mask, cache)
-        return (next_logits [N,V], cache). Mask covers the whole prefix or is None.
+        return (next_logits [N,V], cache). Mask covers the whole prefix.
         On shrinkage use select_cache(cache, local_indices) before decoding. Never cache replay.
 
     分批更新 / Batched updates
-        mini_batch_size、micro_batch_size 均以提示为单位，默认整批。组不拆散，优势和旧概率固定。
-        Positive sizes count prompts. Default to one full batch. Shuffle once per epoch via
+        mini_batch_size、micro_batch_size 均为必填正整数，以提示为单位。组不拆散，优势和旧概率固定。
+        Positive sizes count prompts. Shuffle once per epoch via
         randperm with generator if shuffle=True. Keep prompt groups together and statistics frozen.
         每个 mini-batch 清梯度一次，逐 micro-batch 反传，按整个 mini-batch 的分母归一化后更新一次。
         Accumulate micro-batch sums divided by the mini-batch denominator, then step once.
@@ -96,7 +96,7 @@ def cispo_step(actor, optimizer, prompt_ids, verify, generator, *,
 
     with torch.no_grad():
         ids, mask, old = generate(actor, prompt_ids, attention_mask, max_new_tokens,
-                                  temperature, generator, use_cache, group_size)
+                                  temperature, generator, group_size)
         scores = verify(ids, mask).detach().float()
         if not torch.isfinite(scores).all():
             raise ValueError("Nonfinite verifier score")
@@ -105,7 +105,7 @@ def cispo_step(actor, optimizer, prompt_ids, verify, generator, *,
         advantages = credit.expand_as(old).masked_fill(~mask, 0)
 
     def numerator(ix):
-        attn = None if attention_mask is None else attention_mask[ix]
+        attn = attention_mask[ix]
         valid = mask[ix]
         new = score(actor, prompt_ids[ix], attn, ids[ix], valid, temperature)
         previous = old[ix]

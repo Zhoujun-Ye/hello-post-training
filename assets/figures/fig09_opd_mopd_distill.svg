@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 483" width="960" height="483" role="img" aria-labelledby="title desc">
+  <title id="title">Distillation: who writes the prefix?</title>
+  <desc id="desc">Off-policy training imitates a teacher trajectory. On-policy distillation scores tokens on the student’s own trajectory with a detached log ratio. Multi-teacher OPD routes each example to a domain specialist, then updates one student.</desc>
+  <defs>
+    <pattern id="paper" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#c2e2d7" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect x="1" y="1" width="958" height="481" rx="18" fill="#f4fbf7" stroke="#c2e2d7" stroke-width="2"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Arial, sans-serif" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M2 19Q2 2 19 2H941Q958 2 958 19V71H2Z" fill="url(#paper)" opacity=".55"/>
+    <path d="M2 71L958 71" fill="none" stroke="#c2e2d7" stroke-width="1.5"/>
+    <rect x="28" y="18" width="49" height="36" rx="7" fill="#007c71" stroke="none" stroke-width="1.5"/>
+    <text x="52.5" y="41.0" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">09</text>
+    <text x="93" y="45" text-anchor="start" font-size="26" font-weight="750" fill="#132f3c">Distillation: who writes the prefix?</text>
+    <path d="M806 51C839 51 827 24 859 24M836 37Q844 52 871 52" fill="none" stroke="#007c71" stroke-width="2.4" stroke-dasharray="4 6"/>
+    <circle cx="876" cy="52" r="4" fill="#ffffff" stroke="#007c71" stroke-width="2"/>
+    <path d="M904 16Q906 11 909 16L915 28L929 30Q934 31 930 35L920 45L922 58Q923 63 918 61L906 54L894 61Q889 63 890 58L892 45L882 35Q878 31 883 30L897 28Z" fill="#ffc84b" stroke="#132f3c" stroke-width="2.6"/>
+    <path d="M901 36v4m10-4v4" fill="none" stroke="#132f3c" stroke-width="2.7"/>
+    <text x="44" y="107" text-anchor="start" font-size="16" font-weight="700" fill="#43606e">Training signal</text>
+    <text x="255" y="107" text-anchor="start" font-size="16" font-weight="700" fill="#43606e">Rollout prefix</text>
+    <text x="613" y="107" text-anchor="start" font-size="16" font-weight="700" fill="#43606e">Feedback on the sampled tokens</text>
+    <rect x="27" y="122" width="906" height="64" rx="9" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+    <text x="45" y="160" text-anchor="start" font-size="16" font-weight="700" fill="#132f3c">Off-policy</text>
+    <rect x="198" y="137" width="93" height="34" rx="7" fill="#e8f2fc" stroke="none" stroke-width="1.5"/>
+    <text x="244.5" y="159.0" text-anchor="middle" font-size="15" font-weight="700" fill="#2b6cb0">Teacher</text>
+    <path d="M299 154L320.0 154.0" fill="none" stroke="#2b6cb0" stroke-width="1.8"/>
+    <path d="M322 154L314.0 149.5L314.0 158.5Z" fill="#2b6cb0" stroke="#2b6cb0" stroke-width="1"/>
+    <rect x="332" y="136" width="36" height="36" rx="6" fill="#e8f2fc" stroke="#2b6cb0" stroke-width="1.5"/>
+    <text x="350" y="159" text-anchor="middle" font-size="14" font-weight="650" fill="#132f3c">y₁</text>
+    <rect x="375" y="136" width="36" height="36" rx="6" fill="#e8f2fc" stroke="#2b6cb0" stroke-width="1.5"/>
+    <text x="393" y="159" text-anchor="middle" font-size="14" font-weight="650" fill="#132f3c">y₂</text>
+    <rect x="418" y="136" width="36" height="36" rx="6" fill="#e8f2fc" stroke="#2b6cb0" stroke-width="1.5"/>
+    <text x="436" y="159" text-anchor="middle" font-size="14" font-weight="650" fill="#132f3c">y₃</text>
+    <rect x="461" y="136" width="36" height="36" rx="6" fill="#e8f2fc" stroke="#2b6cb0" stroke-width="1.5"/>
+    <text x="479" y="159" text-anchor="middle" font-size="14" font-weight="650" fill="#132f3c">y₄</text>
+    <rect x="504" y="136" width="36" height="36" rx="6" fill="#e8f2fc" stroke="#2b6cb0" stroke-width="1.5"/>
+    <text x="522" y="159" text-anchor="middle" font-size="14" font-weight="650" fill="#132f3c">EOS</text>
+    <path d="M557 154L593.0 154.0" fill="none" stroke="#43606e" stroke-width="1.8"/>
+    <path d="M595 154L587.0 149.5L587.0 158.5Z" fill="#43606e" stroke="#43606e" stroke-width="1"/>
+    <text x="614" y="151" text-anchor="start" font-size="17" font-weight="700" fill="#132f3c">Imitate the teacher</text>
+    <text x="614" y="174" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">Cross-entropy on demonstrated tokens</text>
+    <rect x="27" y="197" width="906" height="64" rx="9" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+    <text x="45" y="235" text-anchor="start" font-size="16" font-weight="700" fill="#132f3c">On-policy (OPD)</text>
+    <rect x="198" y="212" width="93" height="34" rx="7" fill="#d9f4ea" stroke="none" stroke-width="1.5"/>
+    <text x="244.5" y="234.0" text-anchor="middle" font-size="15" font-weight="700" fill="#007c71">Student</text>
+    <path d="M299 229L320.0 229.0" fill="none" stroke="#007c71" stroke-width="1.8"/>
+    <path d="M322 229L314.0 224.5L314.0 233.5Z" fill="#007c71" stroke="#007c71" stroke-width="1"/>
+    <rect x="332" y="211" width="36" height="36" rx="6" fill="#d9f4ea" stroke="#007c71" stroke-width="1.5"/>
+    <text x="350" y="234" text-anchor="middle" font-size="14" font-weight="650" fill="#132f3c">+.2</text>
+    <rect x="375" y="211" width="36" height="36" rx="6" fill="#d9f4ea" stroke="#007c71" stroke-width="1.5"/>
+    <text x="393" y="234" text-anchor="middle" font-size="14" font-weight="650" fill="#132f3c">−.1</text>
+    <rect x="418" y="211" width="36" height="36" rx="6" fill="#d9f4ea" stroke="#007c71" stroke-width="1.5"/>
+    <text x="436" y="234" text-anchor="middle" font-size="14" font-weight="650" fill="#132f3c">+.3</text>
+    <rect x="461" y="211" width="36" height="36" rx="6" fill="#d9f4ea" stroke="#007c71" stroke-width="1.5"/>
+    <text x="479" y="234" text-anchor="middle" font-size="14" font-weight="650" fill="#132f3c">+.1</text>
+    <rect x="504" y="211" width="36" height="36" rx="6" fill="#d9f4ea" stroke="#007c71" stroke-width="1.5"/>
+    <text x="522" y="234" text-anchor="middle" font-size="14" font-weight="650" fill="#132f3c">−.2</text>
+    <path d="M557 229L593.0 229.0" fill="none" stroke="#43606e" stroke-width="1.8"/>
+    <path d="M595 229L587.0 224.5L587.0 233.5Z" fill="#43606e" stroke="#43606e" stroke-width="1"/>
+    <text x="614" y="226" text-anchor="start" font-size="17" font-weight="700" fill="#132f3c">Dense reverse-KL advantage</text>
+    <text x="614" y="249" text-anchor="start" font-size="15" font-weight="500" fill="#43606e" font-family="'SFMono-Regular', Consolas, Menlo, monospace">A<tspan dy="4" font-size="12">t</tspan><tspan dy="-4" dx="5">= log(π</tspan><tspan dy="4" font-size="12">teacher</tspan><tspan dy="-4" dx="5">/ π</tspan><tspan dy="4" font-size="12">student</tspan><tspan dy="-4">)</tspan></text>
+    <rect x="27" y="272" width="906" height="64" rx="9" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+    <text x="45" y="310" text-anchor="start" font-size="16" font-weight="700" fill="#132f3c">Outcome RL</text>
+    <rect x="198" y="287" width="93" height="34" rx="7" fill="#d9f4ea" stroke="none" stroke-width="1.5"/>
+    <text x="244.5" y="309.0" text-anchor="middle" font-size="15" font-weight="700" fill="#007c71">Student</text>
+    <path d="M299 304L320.0 304.0" fill="none" stroke="#007c71" stroke-width="1.8"/>
+    <path d="M322 304L314.0 299.5L314.0 308.5Z" fill="#007c71" stroke="#007c71" stroke-width="1"/>
+    <rect x="332" y="286" width="36" height="36" rx="6" fill="#f4fbf7" stroke="#c2e2d7" stroke-width="1.5"/>
+    <text x="350" y="309" text-anchor="middle" font-size="14" font-weight="650" fill="#132f3c">0</text>
+    <rect x="375" y="286" width="36" height="36" rx="6" fill="#f4fbf7" stroke="#c2e2d7" stroke-width="1.5"/>
+    <text x="393" y="309" text-anchor="middle" font-size="14" font-weight="650" fill="#132f3c">0</text>
+    <rect x="418" y="286" width="36" height="36" rx="6" fill="#f4fbf7" stroke="#c2e2d7" stroke-width="1.5"/>
+    <text x="436" y="309" text-anchor="middle" font-size="14" font-weight="650" fill="#132f3c">0</text>
+    <rect x="461" y="286" width="36" height="36" rx="6" fill="#f4fbf7" stroke="#c2e2d7" stroke-width="1.5"/>
+    <text x="479" y="309" text-anchor="middle" font-size="14" font-weight="650" fill="#132f3c">0</text>
+    <rect x="504" y="286" width="36" height="36" rx="6" fill="#fff3d6" stroke="#e69519" stroke-width="1.5"/>
+    <text x="522" y="309" text-anchor="middle" font-size="14" font-weight="650" fill="#132f3c">+1</text>
+    <path d="M557 304L593.0 304.0" fill="none" stroke="#43606e" stroke-width="1.8"/>
+    <path d="M595 304L587.0 299.5L587.0 308.5Z" fill="#43606e" stroke="#43606e" stroke-width="1"/>
+    <text x="614" y="301" text-anchor="start" font-size="17" font-weight="700" fill="#132f3c">Sparse verifier reward</text>
+    <text x="614" y="324" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">Only the final answer gets a score</text>
+    <rect x="27" y="356" width="906" height="102" rx="10" fill="#d9f4ea" stroke="none" stroke-width="1.5"/>
+    <text x="45" y="388" text-anchor="start" font-size="18" font-weight="750" fill="#007c71">MOPD</text>
+    <text x="45" y="414" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">Route each prefix</text>
+    <text x="45" y="434" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">by domain</text>
+    <rect x="260" y="369" width="155" height="32" rx="7" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+    <text x="337.5" y="390.0" text-anchor="middle" font-size="15" font-weight="700" fill="#132f3c">Math teacher</text>
+    <path d="M204 407H226V385H250" fill="none" stroke="#007c71" stroke-width="2"/>
+    <path d="M251 385L245.0 381.6L245.0 388.4Z" fill="#007c71" stroke="#007c71" stroke-width="1"/>
+    <path d="M422 385H451V407H479" fill="none" stroke="#007c71" stroke-width="2"/>
+    <rect x="260" y="413" width="155" height="32" rx="7" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+    <text x="337.5" y="434.0" text-anchor="middle" font-size="15" font-weight="700" fill="#132f3c">Code teacher</text>
+    <path d="M204 407H226V429H250" fill="none" stroke="#007c71" stroke-width="2"/>
+    <path d="M251 429L245.0 425.6L245.0 432.4Z" fill="#007c71" stroke="#007c71" stroke-width="1"/>
+    <path d="M422 429H451V407H479" fill="none" stroke="#007c71" stroke-width="2"/>
+    <path d="M484 407L476.0 402.5L476.0 411.5Z" fill="#007c71" stroke="#007c71" stroke-width="1"/>
+    <rect x="494" y="375" width="201" height="64" rx="10" fill="#ffffff" stroke="#007c71" stroke-width="1.5"/>
+    <text x="594.5" y="400.0" text-anchor="middle" font-size="17" font-weight="700" fill="#132f3c">Token advantages</text>
+    <text x="594.5" y="424.0" text-anchor="middle" font-size="15" font-weight="500" fill="#43606e">Freeze the log ratios</text>
+    <path d="M706 407L742.0 407.0" fill="none" stroke="#007c71" stroke-width="2.2"/>
+    <path d="M744 407L736.0 402.5L736.0 411.5Z" fill="#007c71" stroke="#007c71" stroke-width="1"/>
+    <rect x="755" y="385" width="155" height="44" rx="7" fill="#007c71" stroke="none" stroke-width="1.5"/>
+    <text x="832.5" y="412.0" text-anchor="middle" font-size="17" font-weight="700" fill="#ffffff">One student</text>
+  </g>
+</svg>

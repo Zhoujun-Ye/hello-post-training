@@ -2,23 +2,49 @@
 
 # Chapter 12 · CISPO: Clip the Weight, Keep the Gradient
 
-## 1. Overview & Core Question
+> [!NOTE]
+> **Core Question**: How can the same cap stop PPO but leave CISPO learning?
+>
+> **Learning Goals**: Trace both gradients, predict the effect of each advantage sign and implement replay.
+>
+> **Prerequisites & Exercises**: Chapters 7, 9 and 11; Exercise 24, with a review of 20.
+>
+> **Est. Time**: 35 minutes.
 
-A pivotal token in a correct proof has doubled in probability. Should the next replay still reinforce it? PPO-Clip considers the move large enough. Clipped Importance Sampling Policy Optimization (CISPO), introduced in MiniMax-M1, keeps reinforcing it but limits the importance weight.
+## 1. Why This Matters: A Concrete Scenario
 
-## 2. Intuition & Visual Walkthrough
+You are reading a training trace for a geometry problem. Only one of ten proofs draws a parallel line through the vertex. It passes. After one update, the probability of the token for “parallel” in that prefix jumps from 0.1 to 0.2. You replay the very same proof. Does that position still push the probability up?
 
-Take an old probability of 0.1, a new probability of 0.2, advantage 3 and upper bound 1.2. Imagine plotting each maximization objective against the new log-probability. Compare the slopes:
+With PPO-Clip, the answer depends on whether the objective has reached its flat branch. Clipped Importance Sampling Policy Optimization (CISPO), introduced in MiniMax-M1, makes a different choice: **cap the weight of the action while keeping its log-probability differentiable**.
 
-```text
-ratio = 2
-PPO   : min(2 * 3, 1.2 * 3)     -> flat branch -> slope 0
-CISPO : detach(1.2) * 3 * log p -> live log p  -> slope 3.6
+Put the batch loss aside. Move the new log-probability a little to the right and watch what changes at this one position.
+
+## 2. Visual Intuition & Worked Example
+
+![Figure 08: RLVR objectives, with a detached clipped weight in the CISPO row](../../../assets/figures/fig08_rlvr_family_compare.svg)
+
+Start one row from the bottom. GSPO uses a geometric mean to make one clipping decision for the response. In the CISPO row, zoom back in to one token. The `sg` wraps only the weight. Exercise 24 uses the valid action count for the figure's normalization constant.
+
+Suppose this proof scores 1 and the other nine score 0. The group mean is 0.1 and the population standard deviation is 0.3. Ignoring the tiny numerical stabilizer, our advantage is $(1-0.1)/0.3=3$. Set the upper bound to 1.2. Compare the two objectives we would **maximize**:
+
+```math
+\begin{aligned}
+r &= 0.2/0.1=2,\qquad w=\min(2,1.2)=1.2,\\
+J_{\mathrm{PPO}} &= \min(2\cdot3,1.2\cdot3)=3.6,\\
+J_{\mathrm{CISPO}} &= \mathrm{sg}(1.2)\cdot3\cdot\log 0.2.
+\end{aligned}
 ```
 
-Flip the advantage to −3. PPO picks the more negative value, −6, and its slope is also −6. CISPO gives −3.6. The same mechanism that restores a missing signal can soften an oversized correction in the other direction.
+PPO takes the smaller value, 3.6. Increase the probability slightly and the smaller value is still 3.6. CISPO **multiplies** the new log-probability by 3.6. That makes 3.6 the slope.
 
-## 3. Core Mathematics & Algorithm
+| Advantage | Selected PPO value | PPO slope in new log-probability | CISPO backward coefficient |
+|---|---|---|---|
+| 3 | 3.6 | 0 | 3.6 |
+| −3 | −6 | −6 | −3.6 |
+
+Now flip the sign. PPO takes the more negative value, −6, on the branch where the ratio still has a derivative. CISPO also softens this oversized correction in the opposite direction.
+
+## 3. Core Math & Algorithm Breakdown
 
 ### Follow the Product Rule Through Stop-Gradient
 
@@ -39,9 +65,13 @@ J_{\mathrm{CISPO}}=\mathbb{E}\left[
 
 ```math
 \nabla_\theta J_{it}
-=A_i\ell_{it}\underbrace{\nabla_\theta\mathrm{sg}(w_{it})}_ {0}
+=A_i\ell_{it}\underbrace{\nabla_\theta\mathrm{sg}(w_{it})}_{0}
 +w_{it}A_i\nabla_\theta\ell_{it}.
 ```
+
+The first term vanishes. The second explains the hand calculation. Each forward pass recomputes $w$ from the latest $r$, but this backward pass treats $w$ as constant. A finite difference that recomputes the weight on both sides will not generally reproduce that stop-gradient.
+
+### Reading the Six Clipping Cases
 
 With matched bounds, these are the multipliers of $A\nabla_\theta\ell$ (using the interior convention at equality).
 
@@ -54,22 +84,34 @@ With matched bounds, these are the multipliers of $A\nabla_\theta\ell$ (using th
 | $\lt 0$ | $a\le r\le b$ | $r$ | $r$ |
 | $\lt 0$ | $r\gt b$ | $r$ | $b$ |
 
+Read the sign first. With positive advantage the minimum selects the smaller ratio. Multiplication by a negative advantage reverses that ordering. CISPO never makes this branch choice.
+
 With $a\gt 0$, clipping never cuts the gradient path for a nonzero advantage. MiniMax-M1 and the exercises use only an upper cap, equivalent to $a=0$, so tiny ratios stay tiny.
 
 ### Sample Once, Update Several Times
 
-```text
+In this pseudocode each row index selects a whole prompt group. The old scores and advantages live outside both loops. Only replay scores change as the model updates. The minus sign turns ascent into a loss for gradient descent.
+
+```python
 ids, mask, old = rollout_without_grad()
 scores = verify(ids, mask)
-A = (scores - group_mean) / (population_std + 1e-6)
-repeat epochs:
-    new = replay_log_probs(ids)
-    weight = detach(min(exp(new - old), max_ratio))
-    loss = -mean_valid(weight * broadcast(A) * new)
-    zero_grad(); backward(loss); step()
+A = (scores - group_mean(scores)) / (population_std(scores) + 1e-6)
+for epoch in range(epochs):
+    for batch in prompt_batches(ids):
+        optimizer.zero_grad()
+        count = mask[batch].sum()
+        for rows in micro_batches(batch):
+            new = replay_log_probs(ids[rows])
+            w = (new - old[rows]).exp().clamp_max(max_ratio).detach()
+            gain = w * A[rows, :, None] * new
+            loss = -gain[mask[rows]].sum() / count
+            loss.backward()
+        optimizer.step()
 ```
 
-## 4. Pitfalls & Practical Insights
+## 4. Engineering Insights & Common Pitfalls
+
+Split a mini-batch into two micro-batches with 2 and 8 valid actions. If their mean losses are 1 and 3, the correct result is $(2\cdot1+8\cdot3)/10=2.6$. Averaging the two means gives 2. Check this denominator before debugging clipping.
 
 > [!WARNING]
 > Without detach, differentiating $rA\ell$ inside the interval adds $rA\ell\nabla_\theta\ell$, potentially reversing the direction. Detaching the whole product cuts the very path you want.
@@ -85,24 +127,56 @@ repeat epochs:
 - Primary [24_cispo_step.py](../../../exercises/24_cispo_step.py) · [Tests](../../../tests/test_24_cispo_step.py) · [Reference](../../../reference/24_cispo_step.py)
 - Revisit [20_rlvr_variants.py](../../../exercises/20_rlvr_variants.py) · [Tests](../../../tests/test_20_rlvr_variants.py) · [Reference](../../../reference/20_rlvr_variants.py)
 
-- `cispo_step`: work independently. Repeat each prompt G times in prompt-major order. Sample with `torch.multinomial` and the supplied generator. At each step, run the model and sample only unfinished rows in original order. Stop when none remain. Keep the first EOS 0 and pad to `T` with zeros and a false mask. Verify once and reject nonfinite scores before updating.
-- Require G at least 2, positive length and epochs, and finite positive temperature. Match temperature in sampling and replay; use FP32 for probabilities, scores and losses. Replay full prefixes once per micro-batch, reading zero-based token t at `P-1+t`. Return a detached dictionary: `ids`, `mask`, `old_log_probs`, `advantages` are `[B,G,T]` with masked entries zero; `losses` records weighted losses by epoch.
+### Implementation Checklist
+
+1. **Validate.** Implement `cispo_step` independently with dropout off. Both `prompt_ids` and the required boolean `attention_mask` are `[B,P]`. Allow left padding only; reject empty or gapped prompts. Before sampling require `group_size` (G) at least 2, `max_new_tokens` (T) and `epochs` (default 2) at least 1, and finite positive `temperature` (default 1), or raise `ValueError`.
+2. **Use cached generation.** Repeat each prompt and mask G times consecutively. Under `no_grad`, call `prefill`, then `decode` with only the latest IDs `[N,1]` and the entire prefix mask. On shrinkage call `select_cache` with local survivor indices first. Forward and sample only unfinished rows in order via `torch.multinomial(probs, 1, generator=generator)`. Keep the first EOS 0, zero-pad to T with a false mask and stop when all finish. Freeze generation-time `old_log_probs`.
+3. **Fix advantages.** Call `verify(ids, mask)` once on responses `[B,G,T]`. Raise `ValueError` before updating for nonfinite `[B,G]` scores. Center per prompt, divide by population standard deviation plus `1e-6`, detach and broadcast to valid tokens.
+4. **Replay.** Make one differentiable forward per micro-batch on fixed prompts and responses, without caching or resampling. Concatenate both masks, slice to input width and pass as `attention_mask=`. Read zero-based token t at `P-1+t`. Divide logits by the same temperature in both passes and use FP32 for probabilities, scores and losses.
+
 - Exercise 20's `cispo_loss` takes `[N,T]` token inputs; only `new` gets gradients. Compare `informative_groups`, `dapo_loss`, `dr_grpo_loss`, `gspo_loss` and `overlong_penalty` to locate filtering, normalization and length penalties.
 
-24 supports left padding and cached generation. Replay each micro-batch separately. Detach the clipped weights but keep explicit log-probs differentiable. Divide by valid tokens in the entire mini-batch.
+Required positive integers `mini_batch_size` and `micro_batch_size` count prompts. Keep groups intact. `shuffle` defaults to false; when enabled use one `randperm` per epoch with the supplied generator. Clear gradients and step once per mini-batch. In each chunk compute `w = exp(new - old).clamp_max(max_ratio).detach()` (default cap 1.2, no floor). Backpropagate the sum of `-w * A * new` over valid tokens divided by the entire mini-batch's valid token count. Only the explicit `new` carries gradients.
+
+Return a detached dictionary: response-only `ids`, boolean `mask`, `old_log_probs` and `advantages` have shape `[B,G,T]` with masked entries zero. Each entry in `losses [epochs]` divides the epoch's total pre-step numerator by its total valid tokens, including partial batches.
 
 ```bash
 POSTTRAINLAB_TARGET=exercises bash run-test 24
 POSTTRAINLAB_TARGET=exercises bash run-test 20
 ```
 
-**Self-check**
+### Self-Check
 
 1. Why might a first-epoch slope test miss a clipping bug?
+
+<details>
+<summary>Show answer</summary>
+
+When replay matches generation, $r=1$ and clipping has not engaged. Try $r=2$ with positive advantage: the PPO slope is zero and the CISPO slope is $1.2A$. Also test inside the interval to catch gradients flowing through the weight.
+
+</details>
+
 2. For $A\lt 0,r=0.1$, how would a floor of 0.8 differ from an upper cap alone?
 
-## 6. Further Reading & Navigation
+<details>
+<summary>Show answer</summary>
+
+The floor gives $0.8A$ instead of $0.1A$ under a 1.2 cap alone. Both push down on the log-probability; the floor makes that signal eight times stronger.
+
+</details>
+
+## 6. Summary & Further Reading
+
+- The advantage sign determines which side of the PPO minimum goes flat.
+- CISPO freezes the clipped weight and differentiates the explicit log-probability.
+- Keep rollout records fixed and normalize accumulated gradients over all valid actions in the mini-batch.
+
+Our parallel line can receive a gradient again. But the verifier only approved the proof as a whole. Which step actually deserved encouragement? Chapter 13 asks a teacher to read the proof as the student wrote it.
+
+**Further reading**
 
 [MiniMax-M1](https://arxiv.org/html/2506.13585) · [MiniMax-M2.5](https://huggingface.co/MiniMaxAI/MiniMax-M2.5) · [Algorithm Index](../../../ALGORITHMS.md)
 
-[Previous: 11](ch11_gspo.md) · [Next: 13](ch13_opd.md)
+---
+
+[Previous: 11](ch11_gspo.md) · [Tutorial Index](../README.md) · [Next: 13](ch13_opd.md)

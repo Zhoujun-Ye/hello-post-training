@@ -7,27 +7,19 @@ import torch.nn.functional as F
 def check_prompts(prompts, attention):
     if prompts.ndim != 2 or not prompts.size(1):
         raise ValueError("Expected nonempty prompts [B,P]")
-    if attention is not None:
-        if attention.shape != prompts.shape or attention.dtype != torch.bool:
-            raise ValueError("Expected boolean attention_mask matching prompts")
-        if not attention[:, -1].all() or (attention[:, :-1] & ~attention[:, 1:]).any():
-            raise ValueError("Use left padding and at least one prompt token")
-
-
-def forward(model, ids, attention):
-    if attention is None:
-        return model(ids)
-    return model(ids, attention_mask=attention)
+    if attention is None or attention.shape != prompts.shape or attention.dtype != torch.bool:
+        raise ValueError("Expected boolean attention_mask matching prompts")
+    if not attention[:, -1].all() or (attention[:, :-1] & ~attention[:, 1:]).any():
+        raise ValueError("Use left padding and at least one prompt token")
 
 
 @torch.no_grad()
-def generate(model, prompts, attention, horizon, temperature, generator, use_cache, groups=None):
+def generate(model, prompts, attention, horizon, temperature, generator, groups=None):
     check_prompts(prompts, attention)
     batch, width = prompts.shape
     if groups is not None:
         prompts = prompts.repeat_interleave(groups, 0)
-        if attention is not None:
-            attention = attention.repeat_interleave(groups, 0)
+        attention = attention.repeat_interleave(groups, 0)
     seq = F.pad(prompts, (0, horizon))
     ids = seq[:, width:]
     mask = torch.zeros_like(ids, dtype=torch.bool)
@@ -36,10 +28,8 @@ def generate(model, prompts, attention, horizon, temperature, generator, use_cac
     for t in range(horizon):
         if not active.numel():
             break
-        attn = None if attention is None else torch.cat((attention[active], mask[active, :t]), 1)
-        if not use_cache:
-            logits = forward(model, seq[active, :width + t], attn)[:, -1]
-        elif t == 0:
+        attn = torch.cat((attention[active], mask[active, :t]), 1)
+        if t == 0:
             logits, cache = model.prefill(prompts, attn)
         else:
             logits, cache = model.decode(ids[active, t-1:t], attn, cache)
@@ -51,7 +41,7 @@ def generate(model, prompts, attention, horizon, temperature, generator, use_cac
         # Cache rows are local to this step, not original batch indices.
         live = draw[:, 0] != 0
         active = active[live]
-        if use_cache and t + 1 < horizon and active.numel() and len(active) < len(live):
+        if t + 1 < horizon and active.numel() and len(active) < len(live):
             cache = model.select_cache(cache, live.nonzero().flatten())
     if groups is None:
         return ids, mask, old
@@ -63,13 +53,11 @@ def replay(model, prompts, attention, ids, mask, *, final=False):
     width = prompts.size(1)
     if ids.ndim == 3:
         prompts = prompts.repeat_interleave(ids.size(1), 0)
-        if attention is not None:
-            attention = attention.repeat_interleave(ids.size(1), 0)
+        attention = attention.repeat_interleave(ids.size(1), 0)
     seq = torch.cat((prompts, ids.reshape(len(prompts), -1)), 1)
     end = None if final else -1
-    if attention is not None:
-        attention = torch.cat((attention, mask.reshape(len(prompts), -1)), 1)[:, :end]
-    return forward(model, seq[:, :end], attention)[:, width-1:].float()
+    attention = torch.cat((attention, mask.reshape(len(prompts), -1)), 1)[:, :end]
+    return model(seq[:, :end], attention_mask=attention)[:, width-1:].float()
 
 
 def score(model, prompts, attention, ids, mask, temperature):
@@ -81,11 +69,10 @@ def score(model, prompts, attention, ids, mask, temperature):
 
 def optimize(optimizer, numerator, mass, epochs, mini, micro, shuffle, generator):
     """Accumulate summed losses against one denominator per prompt mini-batch."""
-    if any(x is not None and x < 1 for x in (mini, micro)):
+    if any(not isinstance(x, int) or x < 1 for x in (mini, micro)):
         raise ValueError("Expected positive batch sizes")
     if not len(mass):
         return mass.new_empty(0, dtype=torch.float32)
-    mini = mini or len(mass)
     history = []
     for _ in range(epochs):
         order = (torch.randperm(len(mass), generator=generator, device=mass.device)
@@ -94,7 +81,7 @@ def optimize(optimizer, numerator, mass, epochs, mini, micro, shuffle, generator
         for rows in order.split(mini):
             optimizer.zero_grad(set_to_none=True)
             denom = mass[rows].sum()
-            for ix in rows.split(micro or mini):
+            for ix in rows.split(micro):
                 loss_sum = numerator(ix)
                 (loss_sum / denom).backward()
                 total += loss_sum.detach()

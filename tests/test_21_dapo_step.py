@@ -32,7 +32,8 @@ class UpdateTests(MultiEpochChecks, unittest.TestCase):
             return {"acc": torch.tensor([[1, 1, 1], [1, 0, 1]]), "score": torch.ones(2, 3)}
 
         result = step(self.actor, self.opt, self.prompts, verify, torch.Generator().manual_seed(42),
-                      group_size=3, max_new_tokens=3, epochs=2)
+                      attention_mask=torch.ones_like(self.prompts, dtype=torch.bool),
+                      mini_batch_size=2, micro_batch_size=2, group_size=3, max_new_tokens=3, epochs=2)
         self.assertEqual(result["ids"].shape, (2, 3, 3))
         self.assertFalse(result["advantages"].any())
         self.assertEqual(len(batches), 2)
@@ -41,7 +42,8 @@ class UpdateTests(MultiEpochChecks, unittest.TestCase):
 
     def test_refill_from_new_prompts_before_training(self):
         def reserve():
-            yield torch.tensor([[1, 1], [2, 2]]), lambda *_: torch.tensor([[1., 1., 1.], [0., 1., 0.]])
+            yield (torch.tensor([[1, 1], [2, 2]]), lambda *_: torch.tensor([[1., 1., 1.], [0., 1., 0.]]),
+                   torch.ones(2, 2, dtype=torch.bool))
             self.fail("Already filled the batch")
         result = self.run_batch(reserve=reserve(), length_window=3)
         self.assertEqual(result["prompt_ids"].tolist(), [[1, 2], [2, 2]])
@@ -74,7 +76,8 @@ class UpdateTests(MultiEpochChecks, unittest.TestCase):
             return passed.float()
 
         result = step(self.actor, self.opt, self.prompts, verify, torch.Generator().manual_seed(42),
-                      group_size=3, max_new_tokens=3, length_window=1)
+                      attention_mask=torch.ones_like(self.prompts, dtype=torch.bool),
+                      mini_batch_size=2, micro_batch_size=2, group_size=3, max_new_tokens=3, length_window=1)
         torch.testing.assert_close(result["losses"], torch.zeros(2))
         self.assertFalse(result["advantages"].any())
 
@@ -88,9 +91,10 @@ class UpdateTests(MultiEpochChecks, unittest.TestCase):
             return {"acc": torch.tensor([[True, True, True], [False, True, False]]),
                     "score": torch.tensor([[1., 2., 3.], [-1., 1., -1.]])}
 
-        reserve = [(torch.tensor([[1, 1], [2, 2]]), verify)]
+        reserve = [(torch.tensor([[1, 1], [2, 2]]), verify, torch.ones(2, 2, dtype=torch.bool))]
         result = step(self.actor, self.opt, self.prompts, verify, torch.Generator().manual_seed(42),
-                      group_size=3, max_new_tokens=3, reserve=reserve, length_window=3)
+                      attention_mask=torch.ones_like(self.prompts, dtype=torch.bool),
+                      mini_batch_size=2, micro_batch_size=2, group_size=3, max_new_tokens=3, reserve=reserve, length_window=3)
         self.assertEqual(result["prompt_ids"].tolist(), [[2, 2], [2, 1]])
         shaped = torch.tensor([-1., 1., -1.]) - result["mask"].sum(-1) / 3
         expected = (shaped - shaped.mean(1, True)) / (shaped.std(1, correction=0, keepdim=True) + 1e-6)

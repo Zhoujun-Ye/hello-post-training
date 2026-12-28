@@ -1,22 +1,27 @@
-[简体中文](../../zh/part4-rsi/ch28_rsi_search_distill_evolution.md) · **English** · [Tutorial Index](../README.md) · [Repository Home](../../../README.md)
+[简体中文](../../zh/part4-rsi/ch28_rsi_search_distill_evolution.md) · **English** · [Tutorial Index](../README.md) · [Repository Home](../../../README_EN.md)
 
 # Chapter 28 · Search, Distillation, and Self-Evolution
 
-## 1. Overview & Core Question
+> [!NOTE]
+> **Core Question**: How do you teach a one-shot student with an eight-try solver?
+>
+> **Learning Goals**: Derive the verified target, bound projection error and implement one round of filtered SFT.
+>
+> **Prerequisites & Exercises**: Chapters 6, 13 and 27; Exercise 38.
+>
+> **Est. Time**: 60 minutes.
 
-A slow solver can afford eight attempts. Its deployed successor gets one. **What distribution should the successor imitate, and how much of the search advantage can it lose?** Expert Iteration separates constructing a better decision rule from fitting it into a model. The same distinction matters when the output is a program, a curriculum or a change to the training code.
+## 1. Why This Matters: A Concrete Scenario
 
-## 2. Intuition & Visual Walkthrough
+Your coding assistant has eight chances to produce a patch overnight. In the editor tomorrow it will have one. Suppose three patches pass the tests and two are identical. Do you keep both copies?
 
-```mermaid
-flowchart TD
-    A["Self-play: propose and validate frontier tasks"] --> B["Search: sample N attempts per task"]
-    B --> C["Verify: retain passing trajectories"]
-    C --> D["Distill: fit a new policy"]
-    D --> E["Gate: compare one attempt on independent validation"]
-    E -->|Next generation| A
-    C --> F["Log unsolved prompts and regressions"]
-```
+**What distribution should the successor imitate, and how much of the search advantage can it lose?** Expert Iteration separates constructing a better decision rule from fitting it into a model. The same distinction matters when the output is a program, a curriculum or a change to the training code.
+
+## 2. Visual Intuition & Worked Example
+
+![Figure 13: Sample multiple answers, distill accepted sequences and assess one unaided attempt](../../../assets/figures/fig13_rsi_search_distill.svg)
+
+The filter on the left changes two things: which prompts supply examples and how often each solution appears among them. The curves on the right are illustrative. The student still needs its own test.
 
 Suppose three answers A, B, C have probabilities $(0.6,0.3,0.1)$ and only B and C pass. One draw succeeds with probability 0.4. Four independent draws find at least one success with probability $1-0.6^4=0.8704$. But the **first passing answer**, conditional on success, is B 75% of the time and C 25%, not 50:50.
 
@@ -27,7 +32,11 @@ Suppose three answers A, B, C have probabilities $(0.6,0.3,0.1)$ and only B and 
 | Verified target reward | 1 | Accepted draws only |
 | Student success | Unknown | Fresh single draws after fitting |
 
-## 3. Core Mathematics & Algorithm
+**From first pass to all passes.** Exercise 38 does not stop at the first pass. Suppose the four draws are A, B, B, C. Replay B, B, C. B accounts for 2/3 of this prompt’s examples. The 75% is a population probability conditional on acceptance, not a quota for each batch. Given the number of passes, each passing draw follows the same conditional law.
+
+Here $N$ caps attempts. In the exercise interface, `k` counts attempts and `N` counts prompts before the split.
+
+## 3. Core Math & Algorithm Breakdown
 
 ### 1. Search-Verify-Distill: construct the teacher
 
@@ -57,15 +66,15 @@ Z(\beta)=\sum_y\pi(y)e^{\beta R(y)}.
 At zero we recover $\pi$. For binary rewards the passing mass is $pe^\beta/(1-p+pe^\beta)$, so the large-$\beta$ limit recovers rejection sampling when $p\gt 0$. To see why reward improves, differentiate the normalizer twice:
 
 ```math
-\mathbb{E}_ {T_\beta}R=\frac{Z'}{Z},\qquad
+\mathbb{E}_{T_\beta}R=\frac{Z'}{Z},\qquad
 \frac{d}{d\beta}\frac{Z'}{Z}=\frac{Z''}{Z}-\left(\frac{Z'}{Z}\right)^2
-=\mathrm{Var}_ {T_\beta}(R)\ge 0.
+=\mathrm{Var}_{T_\beta}(R)\ge 0.
 ```
 
 An even more useful identity follows by averaging $\log(T_\beta/\pi)=\beta R-\log Z$ under both distributions and subtracting. For $\beta\gt 0$:
 
 ```math
-\mathbb{E}_ {T_\beta}R-\mathbb{E}_ {\pi} R
+\mathbb{E}_{T_\beta}R-\mathbb{E}_{\pi} R
 =\frac{D_{\mathrm{KL}}(T_\beta \parallel \pi)+D_{\mathrm{KL}}(\pi \parallel T_\beta)}{\beta}
 \ge\frac{D_{\mathrm{KL}}(T_\beta \parallel \pi)}{\beta}.
 ```
@@ -77,12 +86,14 @@ This is about the reward used for search. Best-of-N and tree search also change 
 Freeze the search teacher $T$. Project onto the policy class $\Pi$ by minimizing over $q\in\Pi$:
 
 ```math
-\mathbb{E}_ {\mu} D_{\mathrm{KL}}(T \parallel q)
-=\mathbb{E}_ {\mu}\sum_y T(y\mid x)\log T(y\mid x)
+\mathbb{E}_{\mu} D_{\mathrm{KL}}(T \parallel q)
+=\mathbb{E}_{\mu}\sum_y T(y\mid x)\log T(y\mid x)
 -\mathbb{E}_{\mu,T}\log q(y\mid x).
 ```
 
 The first term is negative teacher entropy, constant in $q$. Hence maximum likelihood on verified samples approximates forward-KL projection (RFT). OPD instead queries a teacher along student prefixes; online RLVR can use fresh failures as well as successes. STaR can rationalize failed attempts given the correct answer; Exercise 38 does not.
+
+**Check the length convention.** Sequence likelihood sums token log probabilities. Exercise 38 divides that sum by the valid response length. For unequal lengths this changes the weight of each sequence, so the exercise loss is not the exact sequence KL below.
 
 How much reward can the fitted student lose? For $0\le R\le1$, subtract $1/2$ because $\sum_y(T-q)=0$. Then use Pinsker's inequality:
 
@@ -92,10 +103,10 @@ How much reward can the fitted student lose? For $0\le R\le1$, subtract $1/2$ be
 =D_{\mathrm{TV}}(T,q)\le\sqrt{D_{\mathrm{KL}}(T \parallel q)/2}.
 ```
 
-Average over the **same** $\mu$ and apply Jensen to the concave square root. Write $\varepsilon=\mathbb{E}_ {\mu} D_{\mathrm{KL}}(T \parallel q)$ and $J(q)=\mathbb{E}_{\mu,q}R$. Add and subtract the teacher score:
+Average over the **same** $\mu$ and apply Jensen to the concave square root. Write $\varepsilon=\mathbb{E}_{\mu} D_{\mathrm{KL}}(T \parallel q)$ and $J(q)=\mathbb{E}_{\mu,q}R$. Add and subtract the teacher score:
 
 ```math
-J(q)-J(\pi)=\underbrace{J(T)-J(\pi)}_ {\Delta_{\mathrm{search}}}
+J(q)-J(\pi)=\underbrace{J(T)-J(\pi)}_{\Delta_{\mathrm{search}}}
 -[J(T)-J(q)]\ge\Delta_{\mathrm{search}}-\sqrt{\varepsilon/2}.
 ```
 
@@ -108,7 +119,7 @@ In self-play, validate and deduplicate proposed tasks near $0\lt \hat{p}_k(x)\lt
 In an AlphaEvolve-style archive, store triples $(c,s(c),d(c))$: program, measured fitness and niche descriptor. Sample diverse parents $B_t$ from $\mathcal{P}_t$, propose edits from $\pi(\cdot\mid B_t)$, and admit only correct edits $\mathcal{V}_t$. With stable scores and elitism in each niche:
 
 ```math
-\mathcal{P}_ {t+1}=\mathrm{Select}(\mathcal{P}_ {t}\cup\mathcal{V}_ {t}),\qquad
+\mathcal{P}_{t+1}=\mathrm{Select}(\mathcal{P}_{t}\cup\mathcal{V}_{t}),\qquad
 F_{t+1}^{\star}=\max\left(F_t^{\star},\max_{c\in\mathcal{V}_t}s(c)\right)\ge F_t^{\star}.
 ```
 
@@ -120,7 +131,9 @@ An empty valid set keeps the old best. Even frozen weights enjoy this guarantee.
 | Better proposer | Reset both models to the same archive and hidden inputs |
 | Better research loop | Compare validated stack improvements per total cost across generations against frozen training |
 
-## 4. Pitfalls & Practical Insights
+## 4. Engineering Insights & Common Pitfalls
+
+A response `[5, 0, 0]` can have mask `[True, True, False]`. The first zero ends the answer; the second is padding. Reconstructing validity with `ids != 0` silently discards the EOS training signal.
 
 > [!WARNING]
 > Pooling every passing sample weights easy prompts more. Equal solved-prompt weighting removes the extra multiplicity across prompts, not the probability of missing a prompt entirely.
@@ -135,34 +148,69 @@ An empty valid set keeps the old best. Even frozen weights enjoy this guarantee.
 
 Primary exercise 38 · [38_search_distill.py](../../../exercises/38_search_distill.py) · [Tests](../../../tests/test_38_search_distill.py) · [Worked answer](../../../reference/38_search_distill.py)
 
-38c `sequence_distill_round` replaces class sampling with autoregressive generation. Sample `k` responses per prompt and replay only verified responses for SFT. Average tokens within responses, passes within prompts, then solved prompts. Coverage uses all training prompts. Evaluate held-out data separately.
+### Exercise 38: from left padding to one update
+
+```python
+def sequence_distill_round(actor, optimizer, prompts, verify, generator, *, k, max_new_tokens,
+                           attention_mask, train, heldout, evaluate):
+    ...
+```
+
+1. **Split.** Integer `prompts` and boolean left-padding `attention_mask` have shape `[N,P]`. Each row needs a nonempty contiguous suffix of valid tokens. Boolean `train` and `heldout` masks of shape `[N]` must each select at least one row and never overlap. Let `B` count training prompts. Raise `ValueError` for invalid splits or nonpositive `k` or `T=max_new_tokens`.
+2. **Measure first.** Clear gradients. Under `torch.no_grad()` call `evaluate(actor, heldout_prompts, heldout_mask)` for scalar unaided Pass@1, `before`. Use `prompts[heldout]` and `attention_mask[heldout]`. Never use evaluation scores for selection or training.
+3. **Search training prompts only.** Follow [Exercise 04](../../../exercises/04_reinforce_step.py) under `no_grad` with dropout off. Repeat each prompt `k` times consecutively. At temperature 1 use FP32 probabilities and `torch.multinomial(probs, 1, generator=generator)` on unfinished rows only, in original order. Start with `prefill(ids, mask)`. Then use `decode(last_ids, mask, cache)` with only the newest token column and the full prefix mask. When rows drop out, first call `select_cache(cache, local_indices)` with indices local to the current cache. Keep the first EOS 0 valid, then pad with zeros and a false mask. Stop when all finish or after `T` tokens.
+4. **Filter before replay.** Under `no_grad` call `verify(ids, mask)` once on the entire response batch. Require boolean `[B,k]` or raise `ValueError`. Select only accepted sequences and their corresponding prompts, keeping duplicates. Use one differentiable teacher-forced forward without caching or resampling. Concatenate prompt and response masks, slice to input width and pass as `attention_mask=`. Position `P-1+t` predicts zero-based response token `t`.
+5. **Update.** Compute selected negative log probabilities in FP32. Average valid tokens within each response, then passes within each prompt, then solved prompts. Backpropagate and step once. If none pass, skip the gradient forward, backward and `optimizer.step()` and use scalar zero loss.
+6. **Measure again.** Even if no update ran, repeat `evaluate` under `no_grad` on the same held-out inputs for `after`. Return this dictionary with every tensor detached.
+
+| Keys | Shape | Meaning |
+|---|---|---|
+| `ids`, `mask` | `[B,k,T]` | Response IDs and boolean validity for every draw, excluding prompts |
+| `accepted` | `[B,k]` | Boolean decisions per draw |
+| `loss`, `coverage` | Scalar each | Pre-step three-level mean NLL; prompts with any pass divided by all `B` training prompts |
+| `before`, `after` | Scalar each | Unaided held-out Pass@1 before and after the round |
+
+**Check the reduction by hand.** Three training prompts yield 3, 1 and 0 passes. Keep all three for the first prompt even if identical. The four response weights are 1/6, 1/6, 1/6 and 1/2. With mean NLLs of 1, 1, 1 and 3, `loss` is 2 and `coverage` is 2/3. The third prompt counts only in the coverage denominator.
 
 ```bash
 POSTTRAINLAB_TARGET=exercises bash run-test 38
 POSTTRAINLAB_TARGET=reference bash run-test 38
 ```
 
-For `verified_loss`, let $a_{ij}$ be the Boolean acceptance mask, $n_i=\sum_j a_{ij}$ and $I=\lbrace i:n_i\gt 0\rbrace$. Gather log probabilities from `[B,V]` using `[B,k]` IDs. Keep duplicates: three passes on one prompt and one on another get weights $1/6,1/6,1/6,1/2$.
-
-```math
-L=-\frac{1}{|I|}\sum_{i\in I}\frac{1}{n_i}\sum_j a_{ij}\log q_\theta(y_{ij}\mid x_i).
-```
-
-Only logits receive gradients. For empty $I$ return a differentiable zero. In `search_distill_round`:
-
-1. Reject overlapping or empty splits and `k < 1`. Clear stale gradients. Measure exact Held-Out Pass@1 by summing probability on true answers per held-out row and averaging.
-2. Under `no_grad`, draw training answers with `torch.multinomial`, `replacement=True` and the supplied generator. Look up training `verifier` only.
-3. Select solved prompts with `accepted.any(1)` before the gradient forward. Recompute logits only for these prompts and step once using their fixed candidates and decisions. If none pass, skip the step and report scalar zero loss. Return detached `candidates`, `accepted`, `loss`, `coverage`, `before`, `after`. Keep candidates, decisions and coverage for the full training split.
-
-**Self-check**
+### Self-check
 
 1. Why does raising the cap change the mix of prompts but not B's conditional 75% share?
+
+<details>
+<summary>Show answer</summary>
+
+B and C have odds of 3:1 on each independent draw. The same factor for earlier failures multiplies both and cancels on conditioning. Prompts differ in their base pass rates, so a higher cap also brings harder prompts into training.
+
+</details>
+
 2. If the archive improves but the new proposer ties the old one from identical parents, which gain is still unproven?
 
-## 6. Further Reading & Navigation
+<details>
+<summary>Show answer</summary>
+
+The archive contains a better artifact. A tie after resetting the parents does not establish a better proposer, much less more productive training per unit cost.
+
+</details>
+
+## 6. Summary & Further Reading
+
+- More independent attempts change which prompts survive, not the conditional answer mix for a fixed prompt.
+- Projection error can consume the search gain. The bound requires the same reward and task distribution.
+- Exercise 38 keeps duplicates and averages valid tokens, then passes per prompt, then solved prompts.
+
+What if the verifier lets one wrong answer through? Chapter 29 changes just that rule.
+
+**Further reading**
 
 [Expert Iteration](https://arxiv.org/abs/1705.08439) · [RFT](https://arxiv.org/abs/2308.01825) · [STaR](https://arxiv.org/abs/2203.14465) · [AlphaEvolve](https://deepmind.google/blog/alphaevolve-a-gemini-powered-coding-agent-for-designing-advanced-algorithms/)
 
-[ALGORITHMS.md](../../../ALGORITHMS.md)
+[Algorithm index](../../../ALGORITHMS.md)
 
-[Previous: 27](ch27_rsi_rl_foundations.md) · [Next: 29](ch29_rsi_grounding_limits.md)
+---
+
+[Previous: 27](ch27_rsi_rl_foundations.md) · [Tutorial Index](../README.md) · [Next: 29](ch29_rsi_grounding_limits.md)

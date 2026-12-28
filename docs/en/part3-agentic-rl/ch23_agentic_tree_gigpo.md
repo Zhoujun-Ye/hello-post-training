@@ -2,30 +2,46 @@
 
 # Chapter 23 · Step-Level Credit Assignment: Tree-GRPO and GiGPO
 
-## Overview & Core Question
+> [!NOTE]
+> **Core Question**: How do we score a good edit that was later overwritten?
+>
+> **Learning Goals**: Distinguish leaves, edges and visits, derive the leave-one-out correction and diagnose mismatched anchors.
+>
+> **Prerequisites & Exercises**: Chapters 3 and 22; Exercise 36.
+>
+> **Est. Time**: 45 minutes.
+
+## 1. Why This Matters: A Concrete Scenario
 
 An agent locates a defect, makes the right edit, then overwrites it. Its last test fails. Episode Credit gives all three actions the same verdict relative to other attempts. **What could we compare the edit against, holding the investigation fixed?** A different run that never found the file is a poor control.
 
 Step-Level Credit Assignment needs comparable decisions. Tree-GRPO creates shared histories during sampling. GiGPO (Group-in-Group Policy Optimization) searches independent runs for comparable visits after sampling. Neither requires a learned critic. Keep two questions separate: **where did the samples come from**, and **which quantity gets scored**?
 
-## Intuition & Visual Walkthrough
+## 2. Visual Intuition & Worked Example
+
+![Figure 12: fork a shared prefix on the left or pool visits to an anchor across runs on the right](../../../assets/figures/fig12_tree_grpo_gigpo.svg)
+
+**Read the left panel first.** Each child has one leaf. Returns 1 and 0 give a parent mean of 0.5 and edge scores of +0.5 and -0.5. The drawing uses a Tree-GRPO sampling tree to illustrate **the local diagnostic in 36a**. Exercise 36c scores whole leaves, not these differences.
+
+**Now read the right panel.** GiGPO needs no rollback. Three visits to one anchor have returns +1, -1 and 0, with mean zero. Compare the visits first, then add the local term to each episode’s credit.
 
 Freeze the workspace just after reproducing a bug. From that snapshot try three actions, then finish each in two ways. A leaf records a verifier result, not a judgment about the first action.
 
-```mermaid
-flowchart LR
-  X["Prompt x"] --> U["Same failing test: parent value 0.5"]
-  U --> A["Fix parser: 1, 1"]
-  U --> B["Inspect input: 1, 0"]
-  U --> C["Retry unchanged: 0, 0"]
-  A --> D["1 - 0.5 = +0.5"]
-  B --> E["0.5 - 0.5 = 0"]
-  C --> F["0 - 0.5 = -0.5"]
-```
+| Root action | Two outcomes | Child mean | Minus parent mean 0.5 |
+| --- | --- | --- | --- |
+| Fix parser | 1, 1 | 1 | +0.5 |
+| Inspect input | 1, 0 | 0.5 | 0 |
+| Retry unchanged | 0, 0 | 0 | -0.5 |
 
 The middle action leads to both a win and a loss. Its **local edge** score is zero, yet the two **complete trajectories** can have opposite scores. No comparison here tells us whether reproducing the bug was necessary: every branch already did it.
 
-## Core Mathematics & Algorithm
+## 3. Core Math & Algorithm Breakdown
+
+| Estimator | Comparison set | Score assigned to |
+| --- | --- | --- |
+| Tree-GRPO (36c) | Leaves within tree and across prompt | Whole trajectory |
+| Local split (36a) | Valid leaves under one parent | Child edge |
+| GiGPO (36b) | Visits to one anchor within task | Actions of that turn |
 
 ### Tree-GRPO: two comparisons per leaf (36c)
 
@@ -33,8 +49,10 @@ Let $\mathcal{T}_j$ contain the completed trajectories of tree $j$ and $\mathcal
 
 ```math
 Z_S(H)=\frac{R(H)-\mu_S}{\sigma_S+\delta},
-\qquad \hat{A}(H)=Z_{\mathcal{T}_ {j}}(H)+Z_{\mathcal{P}}(H),\quad \delta\gt 0.
+\qquad \hat{A}(H)=Z_{\mathcal{T}_{j}}(H)+Z_{\mathcal{P}}(H),\quad \delta\gt 0.
 ```
+
+The first z-score asks how the leaf compares with alternatives in this tree. The second asks how it fares across the prompt. Even if one comparison is flat, the other can carry signal.
 
 For trees `[1,1]` and `[0,0,0,0]`, both within-tree terms vanish. The pooled mean is $1/3$, not $1/2$. Ignoring the tiny stabilizer, the winners still get $\sqrt{2}$ and the losers $-1/\sqrt{2}$. Branching changes the sample structure; it does not make this a per-edge formula.
 
@@ -55,6 +73,8 @@ C_b=\frac{B-1}{B}Y_b-\frac{1}{B}\sum_{j\ne b}Y_j
 =\frac{B-1}{B}\left(Y_b-\frac{\sum_{j\ne b}Y_j}{B-1}\right)
 =\frac{B-1}{B}C_b^{\mathrm{LOO}}.
 ```
+
+Every extra point a branch earns also lifts its own inclusive baseline by $1/B$.
 
 Why does leave-one-out matter? Fix $h=h_u$, sample independent sibling actions and subtrees under $\pi=\pi_{\theta_{\mathrm{old}}}$ and the same environment. Set $g_b=\nabla_\theta\log\pi_\theta(a^{(b)}\mid h)$ at the old parameters. The score has mean zero because differentiating the sum of action probabilities gives $\nabla_\theta 1=0$. Thus for $j\ne b$,
 
@@ -82,7 +102,7 @@ Comparing siblings cancels the common starting value, removing the second source
 
 ### GiGPO: reuse visits, not snapshots (36b)
 
-For one task, compute Episode Credit $\hat{A}_ {i}^{\mathrm{ep}}$ across rollouts. Then work backwards through rewards and group **visits**, even at different turn indices, by an Anchor State $s=\phi(h_{i,k})$:
+For one task, compute Episode Credit $\hat{A}_{i}^{\mathrm{ep}}$ across rollouts. Then work backwards through rewards and group **visits**, even at different turn indices, by an Anchor State $s=\phi(h_{i,k})$:
 
 ```math
 G_{i,k}=\sum_{m=k}^{T_i}\gamma^{m-k}r_{i,m},
@@ -90,8 +110,8 @@ G_{i,k}=\sum_{m=k}^{T_i}\gamma^{m-k}r_{i,m},
 ```
 
 ```math
-\hat{A}_ {i,k}^{\mathrm{step}}=\frac{G_{i,k}-\bar{G}_ {\mathcal{G}(s)}}{\sigma_{\mathcal{G}(s)}+\delta},
-\qquad \hat{A}_ {i,k}=\hat{A}_ {i}^{\mathrm{ep}}+\omega\hat{A}_{i,k}^{\mathrm{step}}.
+\hat{A}_{i,k}^{\mathrm{step}}=\frac{G_{i,k}-\bar{G}_{\mathcal{G}(s)}}{\sigma_{\mathcal{G}(s)}+\delta},
+\qquad \hat{A}_{i,k}=\hat{A}_{i}^{\mathrm{ep}}+\omega\hat{A}_{i,k}^{\mathrm{step}}.
 ```
 
 A singleton or constant group adds zero. For visits with returns 0 and 1, the local terms are approximately $-1,+1$. A failed episode with credit $-0.6$ but a locally strong turn gets $-0.6+0.8=0.2$ at $\omega=0.8$. Broadcast only to that turn's action tokens for the clipped update. Setting $\omega=0$ restores episode-only GRPO.
@@ -105,7 +125,11 @@ A singleton or constant group adds zero. For visits with returns 0 and 1, the lo
 
 The last term vanishes for every history precisely when the anchor preserves the conditional mean return. Suppose two equally frequent histories look identical but have five turns versus one left, with values 0.8 and 0.2. The common baseline 0.5 gives even an average action in the first history a spurious +0.3. More samples estimate that wrong comparison more precisely.
 
-## Pitfalls & Practical Insights
+## 4. Engineering Insights & Common Pitfalls
+
+- [ ] Restore a snapshot twice and compare pending edits and remaining budget.
+- [ ] Try one leaf versus three to catch a parent baseline that averages children equally.
+- [ ] Audit visits to the same page with different permissions or turns remaining.
 
 > [!WARNING]
 > A snapshot must include hidden edits, tool state and remaining budget. A hash of the last observation alone can merge incompatible states. Conversely, hashing every timestamp may leave only singletons.
@@ -113,25 +137,54 @@ The last term vanishes for every history precisely when the anchor preserves the
 > [!TIP]
 > Track the fraction of valid turns with nonconstant peers alongside the collision audit. A high revisit rate alone says nothing about usable contrast.
 
-## Hands-On Exercises & Self-Check
+## 5. Hands-On Exercises & Self-Check
 
-[36_agentic_credit.py](../../../exercises/36_agentic_credit.py) · [Tests](../../../tests/test_36_agentic_credit.py) · [Worked solution](../../../reference/36_agentic_credit.py)
+### Exercise 36: Identify the scoring unit
+
+[36_agentic_credit.py](../../../exercises/36_agentic_credit.py) · [Tests](../../../tests/test_36_agentic_credit.py) · [Reference](../../../reference/36_agentic_credit.py)
 
 - 36a `tree_branch_advantages`: `[K,S]` to `[K]`. For `[1]` versus `[0,0,0]`, expect `[0.75,-0.25]`. The leaf-weighted sum, not the ordinary sum, is zero.
 - 36b `gigpo_advantages`: `returns` is already discounted. Group valid `[B,G,T]` entries within each task, then broadcast `[B,G]` episode advantages. Never let padding inherit them.
 - 36c `tree_grpo_advantages`: retain `[B,M,S]`, ignore empty trees. Both 36b and 36c use population std plus `std_eps` and zero padding. Detach all three outputs.
 
-36d `sample_tree` expands a shared prefix depth-first and scores leaves or depth-limited paths. Pad leaf returns by root branch and pass their mask to 36a. The parent baseline weights each observed leaf equally.
+**36d `sample_tree`.** Require positive `max_depth` and at least one root child. Under `no_grad`, visit the distinct IDs returned by `expand(prefix_tuple, generator)` depth-first in their given order. An empty result marks a leaf; never expand at the new-token depth limit. Call `evaluate(tuple)` once per leaf or depth-limited prefix. Return root child IDs `[K]`, zero-padded float32 leaf returns and Boolean mask `[K,S]` by root branch, then the 36a edge advantages `[K]`.
+
+Each child in 36a has a valid leaf. In 36b scale local credit by `step_weight`; singletons retain episode credit. In 36c mask padding (possibly NaN) before computing and adding tree and prompt z-scores. A constant group zeros only its own term. Both 36b and 36c default to `std_eps=1e-6`.
 
 ```bash
-bash run-test 36
+POSTTRAINLAB_TARGET=exercises bash run-test 36
 ```
 
-1. With two equal branches, why is the inclusive gradient half the LOO gradient?
-2. Which term could still reward a uniformly successful tree, and why can't a local split do so?
+### Self-Check
 
-## Further Reading & Navigation
+**Check 1.** With two equal branches, why is the inclusive gradient half the LOO gradient?
 
-[Tree-GRPO 
+<details>
+<summary>Show answer</summary>
 
-[Algorithm guide](../../../ALGORITHMS.md) · [Previous (22)](ch22_agentic_mt_grpo.md) · [Next (24)](ch24_agentic_vapo_vineppo.md)
+With two children the inclusive contrast is $Y_1-(Y_1+Y_2)/2=(Y_1-Y_2)/2$, versus $Y_1-Y_2$ for LOO. Multiplication by the same score vector preserves the factor for raw local contrasts.
+
+</details>
+
+**Check 2.** Which term could still reward a uniformly successful tree, and why can't a local split do so?
+
+<details>
+<summary>Show answer</summary>
+
+The prompt-wide z-score stays positive if another tree has failures. Every child in a perfect tree has the parent mean of 1, so local contrasts vanish. If the entire prompt is perfect both terms vanish.
+
+</details>
+
+## 6. Summary & Further Reading
+
+- Tree sampling does not imply edge scoring.
+- Weight the parent by leaf count; including oneself shrinks equal-size branch contrasts.
+- Anchors must preserve return-relevant information. Identical screens can hide different prospects.
+
+What if every state occurs only once? Chapter 24 estimates values on both sides of the action instead.
+
+[Tree-GRPO](https://arxiv.org/html/2509.21240#S3) · [GiGPO](https://arxiv.org/pdf/2505.10978) · [ALGORITHMS.md](../../../ALGORITHMS.md)
+
+---
+
+[Previous · 22](ch22_agentic_mt_grpo.md) · [Tutorial Index](../README.md) · [Next · 24](ch24_agentic_vapo_vineppo.md)

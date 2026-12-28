@@ -19,5 +19,6 @@ class UpdateTests(MultiEpochChecks, unittest.TestCase):
 
     def test_no_group_baseline_required(self):
         out = self.update(self.actor, self.ref, self.opt, self.prompts, lambda *_: self.scores[:, :1],
-                          torch.Generator().manual_seed(3), group_size=1, max_new_tokens=2)
+                          torch.Generator().manual_seed(3), attention_mask=torch.ones_like(self.prompts, dtype=torch.bool),
+                          mini_batch_size=2, micro_batch_size=2, group_size=1, max_new_tokens=2)
         self.assertEqual(out["ids"].shape, (2, 1, 2))

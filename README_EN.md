@@ -4,7 +4,7 @@
 
 <img src="assets/hello-post-training.svg" width="100%" alt="Hello Post-Training">
 
-### Hands-on LLM post-training, from policy gradients to agentic RL
+### Build LLM post-training algorithms from scratch on a CPU
 
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB)
 ![PyTorch 2.7.1](https://img.shields.io/badge/PyTorch-2.7.1-EE4C2C)
@@ -13,18 +13,13 @@
 ![38 Exercises](https://img.shields.io/badge/38_Exercises-16796A)
 ![Bilingual ZH/EN](https://img.shields.io/badge/Bilingual-ZH%2FEN-365A87)
 
-**[Start coding](#run-tests)** · **[Read online](docs/en/README.md)** · [Curriculum](#curriculum) · [Study tracks](#tracks) · [Papers and code](ALGORITHMS.md)
+**[Quick start](#run-tests)** · **[Read online](docs/en/README.md)** · [Curriculum](#curriculum) · [Study tracks](#tracks) · [Papers and code](ALGORITHMS.md)
 
 </div>
 
-**Learn LLM post-training by implementing it in PyTorch.** Follow 29 bilingual chapters and 38 CPU exercises from RLHF and RLVR to agentic RL. No model weights or datasets required.
+**What happens between a reward and `backward()`?** Follow one token from a sampled answer to a policy update. Implement PPO, DPO, GRPO and tool-using agents in plain PyTorch, then check your gradients against tiny, reproducible tests. No GPU required. No model weights or datasets to download.
 
-| Start with a question | Read | Try it |
-| :--- | :--- | :--- |
-| Why does a short answer get more gradient per token? | [GRPO vs. DAPO](#ch-10) | [Compare several objectives](examples/02_rlvr_compare.py) |
-| Can you split a batch without changing the gradient? | [PPO](#ch-7) | [Accumulate gradients](exercises/11_ppo_step.py) |
-| Which tokens in a tool call should train the policy? | [Observation masking](#ch-18) | [Inspect action masks](examples/03_agentic_mask_effect.py) |
-| Can more accepted answers lead to worse Pass@1? | [Search and distillation](#ch-28) | [Test a misleading verifier](examples/04_search_distill_loop.py) |
+**29 bilingual chapters + Appendix A** · **15 original diagrams** · **38 runnable exercises** with tests and solutions · **4 CPU demos**
 
 > **Try a question first.** Two answers to one prompt both score 9. Two answers to another prompt score 0 and 2. Which of the four answers has the highest GRPO group advantage?
 
@@ -37,30 +32,32 @@
 
 </details>
 
-## What you'll learn
+## Inside the textbook
 
-- Derive policy gradients from returns and compare the signals behind PPO, DPO and GRPO.
-- Trace how clipping and normalization change gradients in three RLVR methods: DAPO, GSPO and CISPO.
-- Train on student responses with OPD and distinguish search gains from improvements after distillation.
-- Model tool use as a POMDP, exclude observations with Observation Masking and assign step-level credit with Tree-GRPO and GiGPO.
+Open a diagram at full size or follow its caption to the exercises.
 
-## Course map
-
-```mermaid
-flowchart TD
-    A["I · RL Foundations: Returns · REINFORCE · TD · GAE"] --> B["II · LLM Post-Training: SFT · PPO · DPO · GRPO · DAPO · GSPO · CISPO · OPD"]
-    B --> C["III · Agentic RL: POMDP · Masking · MT-GRPO · Tree-GRPO · GiGPO · VAPO"]
-    C --> D["IV · Self-Improvement: Search · Verify · Distill · Grounding"]
-    B -.-> E["Appendix A · Unified Objectives, Gradients & KL"]
-```
-
-<a name="tracks"></a>
-
-## Study tracks
-
-- **A · Full course:** Read chapters 01 to 29 in order, work through all 38 exercises, then revisit gradients in Appendix A.
-- **B · Interviews and RLVR:** Read 03, 05 and 07 to 12. Use exercises 12, 15 and 20 to explain KL, group baselines and clipping.
-- **C · Agentic RL:** Start with group comparisons in 09, then read 18 to 26. Trace rewards back to individual actions in exercises 31 to 37.
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="assets/figures/fig05_ppo_clipping_kl.svg"><img src="assets/figures/fig05_ppo_clipping_kl.svg" width="100%" alt="The sign of the advantage flips the clipping gate"></a><br>
+      <a href="#ch-7"><b>07 · PPO</b> Which side stops updating?</a>
+    </td>
+    <td width="50%" align="center">
+      <a href="assets/figures/fig07_grpo_group_advantage.svg"><img src="assets/figures/fig07_grpo_group_advantage.svg" width="100%" alt="Group advantages and per-token weights for short and long answers"></a><br>
+      <a href="#ch-9"><b>09 · GRPO</b> Why do short answers get more weight per token?</a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="assets/figures/fig11_agentic_pomdp_mask.svg"><img src="assets/figures/fig11_agentic_pomdp_mask.svg" width="100%" alt="Actions count toward loss; observations remain context"></a><br>
+      <a href="#ch-18"><b>18 · Agentic RL</b> Should the model imitate a tool’s reply?</a>
+    </td>
+    <td width="50%" align="center">
+      <a href="assets/figures/fig13_rsi_search_distill.svg"><img src="assets/figures/fig13_rsi_search_distill.svg" width="100%" alt="Search, verification, distillation and independent evaluation"></a><br>
+      <a href="#ch-28"><b>28 · RSI</b> Can many attempts teach a one-shot solver?</a>
+    </td>
+  </tr>
+</table>
 
 <a name="run-tests"></a>
 
@@ -90,16 +87,34 @@ Omit the number to run all tests. For example, `POSTTRAINLAB_TARGET=reference ba
 
 </details>
 
-**CPU walkthroughs (see [examples/README.md](examples/README.md))**
+### Four “aha!” demos
+
+Try the [CPU demos](examples/README.md) before solving any exercises. They use the reference implementations by default.
 
 ```bash
 .venv/bin/python examples/02_rlvr_compare.py
 ```
 
-- [examples/01_baseline_variance.py](examples/01_baseline_variance.py) · Compare raw, mean, and score-weighted baselines on gradient variance
-- [examples/02_rlvr_compare.py](examples/02_rlvr_compare.py) · Compare GRPO length bias and PPO / DAPO / GSPO / CISPO clipping gradients
-- [examples/03_agentic_mask_effect.py](examples/03_agentic_mask_effect.py) · Compare Observation Masking ON/OFF and token- vs turn-level task shares
-- [examples/04_search_distill_loop.py](examples/04_search_distill_loop.py) · Compare grounded verification vs proxy-reward Goodhart collapse
+| Demo | Predict before running | Where to look |
+| :--- | :--- | :--- |
+| [01 · Baselines](examples/01_baseline_variance.py) | Can variance vanish without changing the expected gradient? | [Policy gradients](#ch-3) |
+| [02 · Clipping](examples/02_rlvr_compare.py) | Which methods keep a gradient at a token ratio of 1.80? | [RLVR variants](#ch-10) |
+| [03 · Tool use](examples/03_agentic_mask_effect.py) | What changes when a tool’s output enters the loss? | [Action masks](#ch-18) |
+| [04 · Distillation](examples/04_search_distill_loop.py) | Why does higher training coverage coincide with lower held-out Pass@1? | [Verifier audit](#ch-29) |
+
+<a name="tracks"></a>
+
+## Course map and study tracks
+
+<img src="assets/figures/fig00_curriculum_map.svg" width="100%" alt="Hello Post-Training Curriculum Roadmap">
+
+| Track | Best for | Chapters | Key exercises | Estimated time |
+| :--- | :--- | :--- | :--- | :--- |
+| **A · Full course** | New to RL, comfortable with tensors | [01–29](#ch-1) + [Appendix A](#ch-a) | 1–38 | 35–50 h |
+| **B · RLVR** | Interview prep or comparing losses | [03](#ch-3), [05](#ch-5), [07–12](#ch-7) | 12, 15, 20 | 5–8 h |
+| **C · Agentic RL** | Building agents that use tools | [09](#ch-9), [18–26](#ch-18) | 31–37 | 8–12 h |
+
+Star the repo to find it again for your next study session. The [tutorial guide](docs/en/README.md) pairs every chapter with a checkpoint question.
 
 <a name="curriculum"></a>
 

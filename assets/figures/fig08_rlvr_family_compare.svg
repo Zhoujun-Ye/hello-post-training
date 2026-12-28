@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 494" width="960" height="494" role="img" aria-labelledby="title desc">
+  <title id="title">RLVR objectives: what changes after GRPO?</title>
+  <desc id="desc">GRPO clips token ratios. DAPO widens the upper clip and averages tokens. Dr. GRPO drops standard deviation scaling and uses a fixed denominator. GSPO clips a sequence ratio. CISPO detaches the clipped weight, not the log probability.</desc>
+  <defs>
+    <pattern id="paper" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#c2e2d7" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect x="1" y="1" width="958" height="492" rx="18" fill="#f4fbf7" stroke="#c2e2d7" stroke-width="2"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Arial, sans-serif" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M2 19Q2 2 19 2H941Q958 2 958 19V71H2Z" fill="url(#paper)" opacity=".55"/>
+    <path d="M2 71L958 71" fill="none" stroke="#c2e2d7" stroke-width="1.5"/>
+    <rect x="28" y="18" width="49" height="36" rx="7" fill="#007c71" stroke="none" stroke-width="1.5"/>
+    <text x="52.5" y="41.0" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">08</text>
+    <text x="93" y="45" text-anchor="start" font-size="26" font-weight="750" fill="#132f3c">RLVR objectives: what changes after GRPO?</text>
+    <path d="M806 51C839 51 827 24 859 24M836 37Q844 52 871 52" fill="none" stroke="#007c71" stroke-width="2.4" stroke-dasharray="4 6"/>
+    <circle cx="876" cy="52" r="4" fill="#ffffff" stroke="#007c71" stroke-width="2"/>
+    <path d="M904 16Q906 11 909 16L915 28L929 30Q934 31 930 35L920 45L922 58Q923 63 918 61L906 54L894 61Q889 63 890 58L892 45L882 35Q878 31 883 30L897 28Z" fill="#ffc84b" stroke="#132f3c" stroke-width="2.6"/>
+    <path d="M901 36v4m10-4v4" fill="none" stroke="#132f3c" stroke-width="2.7"/>
+    <text x="41" y="108" text-anchor="start" font-size="16" font-weight="700" fill="#43606e">Method</text>
+    <text x="202" y="108" text-anchor="start" font-size="16" font-weight="700" fill="#43606e">Ratio &amp; clipping</text>
+    <text x="479" y="108" text-anchor="start" font-size="16" font-weight="700" fill="#43606e">Normalization</text>
+    <text x="683" y="108" text-anchor="start" font-size="16" font-weight="700" fill="#43606e">Key difference</text>
+    <rect x="26" y="122" width="908" height="62" rx="7" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+    <rect x="39" y="133" width="130" height="40" rx="7" fill="#d9f4ea" stroke="none" stroke-width="1.5"/>
+    <text x="104.0" y="158.0" text-anchor="middle" font-size="17" font-weight="700" fill="#132f3c">GRPO</text>
+    <path d="M199 153L260 153" fill="none" stroke="#c2e2d7" stroke-width="3"/>
+    <path d="M214 153L245 153" fill="none" stroke="#007c71" stroke-width="4"/>
+    <path d="M214 143L214 163" fill="none" stroke="#007c71" stroke-width="2.5"/>
+    <path d="M245 143L245 163" fill="none" stroke="#007c71" stroke-width="2.5"/>
+    <text x="280" y="149" text-anchor="start" font-size="16" font-weight="650" fill="#132f3c">Token ratio r</text>
+    <text x="280" y="171" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">Symmetric clip</text>
+    <text x="479" y="149" text-anchor="start" font-size="16" font-weight="650" fill="#132f3c">1 / (G Lᵢ)</text>
+    <text x="479" y="171" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">By response</text>
+    <text x="683" y="149" text-anchor="start" font-size="16" font-weight="500" fill="#132f3c">Divide centered rewards</text>
+    <text x="683" y="171" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">by group standard deviation.</text>
+    <path d="M462 135L462 171" fill="none" stroke="#c2e2d7" stroke-width="1.5"/>
+    <path d="M664 135L664 171" fill="none" stroke="#c2e2d7" stroke-width="1.5"/>
+    <rect x="26" y="188" width="908" height="62" rx="7" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+    <rect x="39" y="199" width="130" height="40" rx="7" fill="#e8f2fc" stroke="none" stroke-width="1.5"/>
+    <text x="104.0" y="224.0" text-anchor="middle" font-size="17" font-weight="700" fill="#132f3c">DAPO</text>
+    <path d="M199 219L260 219" fill="none" stroke="#c2e2d7" stroke-width="3"/>
+    <path d="M214 219L257 219" fill="none" stroke="#2b6cb0" stroke-width="4"/>
+    <path d="M214 209L214 229" fill="none" stroke="#2b6cb0" stroke-width="2.5"/>
+    <path d="M257 209L257 229" fill="none" stroke="#2b6cb0" stroke-width="2.5"/>
+    <text x="280" y="215" text-anchor="start" font-size="16" font-weight="650" fill="#132f3c">Clip-Higher</text>
+    <text x="280" y="237" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">ε<tspan dy="4" font-size="12">high</tspan><tspan dy="-4" dx="5">&gt; ε</tspan><tspan dy="4" font-size="12">low</tspan></text>
+    <text x="479" y="215" text-anchor="start" font-size="16" font-weight="650" fill="#132f3c">1 / Σ Lᵢ</text>
+    <text x="479" y="237" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">By token</text>
+    <text x="683" y="215" text-anchor="start" font-size="16" font-weight="500" fill="#132f3c">Dynamic sampling keeps</text>
+    <text x="683" y="237" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">mixed-outcome groups.</text>
+    <path d="M462 201L462 237" fill="none" stroke="#c2e2d7" stroke-width="1.5"/>
+    <path d="M664 201L664 237" fill="none" stroke="#c2e2d7" stroke-width="1.5"/>
+    <rect x="26" y="254" width="908" height="62" rx="7" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+    <rect x="39" y="265" width="130" height="40" rx="7" fill="#fff3d6" stroke="none" stroke-width="1.5"/>
+    <text x="104.0" y="290.0" text-anchor="middle" font-size="17" font-weight="700" fill="#132f3c">Dr. GRPO</text>
+    <path d="M199 285L260 285" fill="none" stroke="#c2e2d7" stroke-width="3"/>
+    <path d="M214 285L245 285" fill="none" stroke="#e69519" stroke-width="4"/>
+    <path d="M214 275L214 295" fill="none" stroke="#e69519" stroke-width="2.5"/>
+    <path d="M245 275L245 295" fill="none" stroke="#e69519" stroke-width="2.5"/>
+    <text x="280" y="281" text-anchor="start" font-size="16" font-weight="650" fill="#132f3c">Token ratio r</text>
+    <text x="280" y="303" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">Symmetric clip</text>
+    <text x="479" y="281" text-anchor="start" font-size="16" font-weight="650" fill="#132f3c">1 / (G L<tspan dy="4" font-size="12">max</tspan><tspan dy="-4">)</tspan></text>
+    <text x="479" y="303" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">Fixed scale</text>
+    <text x="683" y="281" text-anchor="start" font-size="16" font-weight="500" fill="#132f3c">Center rewards only. No SD</text>
+    <text x="683" y="303" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">or actual length divisor.</text>
+    <path d="M462 267L462 303" fill="none" stroke="#c2e2d7" stroke-width="1.5"/>
+    <path d="M664 267L664 303" fill="none" stroke="#c2e2d7" stroke-width="1.5"/>
+    <rect x="26" y="320" width="908" height="62" rx="7" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+    <rect x="39" y="331" width="130" height="40" rx="7" fill="#e8f2fc" stroke="none" stroke-width="1.5"/>
+    <text x="104.0" y="356.0" text-anchor="middle" font-size="17" font-weight="700" fill="#132f3c">GSPO</text>
+    <rect x="203" y="345" width="10" height="12" rx="2" fill="#e8f2fc" stroke="#2b6cb0" stroke-width="1.5"/>
+    <rect x="217" y="345" width="10" height="12" rx="2" fill="#e8f2fc" stroke="#2b6cb0" stroke-width="1.5"/>
+    <rect x="231" y="345" width="10" height="12" rx="2" fill="#e8f2fc" stroke="#2b6cb0" stroke-width="1.5"/>
+    <rect x="245" y="345" width="10" height="12" rx="2" fill="#e8f2fc" stroke="#2b6cb0" stroke-width="1.5"/>
+    <rect x="198" y="339" width="62" height="24" rx="4" fill="none" stroke="#2b6cb0" stroke-width="1.5"/>
+    <text x="280" y="347" text-anchor="start" font-size="16" font-weight="650" fill="#132f3c">Sequence ratio sᵢ</text>
+    <text x="280" y="369" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">Geometric mean</text>
+    <text x="479" y="347" text-anchor="start" font-size="16" font-weight="650" fill="#132f3c">1 / (G Lᵢ)</text>
+    <text x="479" y="369" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">By response</text>
+    <text x="683" y="347" text-anchor="start" font-size="16" font-weight="500" fill="#132f3c">One gate for all tokens:</text>
+    <text x="683" y="369" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">sᵢ = exp(mean<tspan dy="4" font-size="12">t</tspan><tspan dy="-4" dx="5">log rᵢₜ).</tspan></text>
+    <path d="M462 333L462 369" fill="none" stroke="#c2e2d7" stroke-width="1.5"/>
+    <path d="M664 333L664 369" fill="none" stroke="#c2e2d7" stroke-width="1.5"/>
+    <rect x="26" y="386" width="908" height="62" rx="7" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+    <rect x="39" y="397" width="130" height="40" rx="7" fill="#fdeae8" stroke="none" stroke-width="1.5"/>
+    <text x="104.0" y="422.0" text-anchor="middle" font-size="17" font-weight="700" fill="#132f3c">CISPO</text>
+    <path d="M199 417L260 417" fill="none" stroke="#c2e2d7" stroke-width="3"/>
+    <path d="M214 417L245 417" fill="none" stroke="#d9534f" stroke-width="4"/>
+    <path d="M214 407L214 427" fill="none" stroke="#d9534f" stroke-width="2.5"/>
+    <path d="M245 407L245 427" fill="none" stroke="#d9534f" stroke-width="2.5"/>
+    <path d="M246 417L263.0 417.0" fill="none" stroke="#d9534f" stroke-width="2"/>
+    <path d="M265 417L257.0 412.5L257.0 421.5Z" fill="#d9534f" stroke="#d9534f" stroke-width="1"/>
+    <text x="280" y="413" text-anchor="start" font-size="16" font-weight="650" fill="#132f3c">Detached weight</text>
+    <text x="280" y="435" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">sg[clip(r, l, h)]</text>
+    <text x="479" y="413" text-anchor="start" font-size="16" font-weight="650" fill="#132f3c">1 / Z</text>
+    <text x="479" y="435" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">Chosen scale</text>
+    <text x="683" y="413" text-anchor="start" font-size="16" font-weight="500" fill="#132f3c">The cap limits weight but</text>
+    <text x="683" y="435" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">keeps ∇ log π<tspan dy="4" font-size="12">θ</tspan><tspan dy="-4" dx="5">active.</tspan></text>
+    <path d="M462 399L462 435" fill="none" stroke="#c2e2d7" stroke-width="1.5"/>
+    <path d="M664 399L664 435" fill="none" stroke="#c2e2d7" stroke-width="1.5"/>
+    <text x="480" y="476" text-anchor="middle" font-size="15" font-weight="500" fill="#43606e">G = group size   ·   Lᵢ = action count   ·   r = π<tspan dy="4" font-size="12">θ</tspan><tspan dy="-4" dx="5">/ π</tspan><tspan dy="4" font-size="12">old</tspan><tspan dy="-4" dx="5">·   sg = stop-gradient   ·   SD = standard deviation</tspan></text>
+  </g>
+</svg>

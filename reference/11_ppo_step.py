@@ -26,8 +26,8 @@ def ppo_step(actor: nn.Module, critic: nn.Module, reference: nn.Module | None, o
              *, max_new_tokens: int, temperature: float = 1., bootstrap_truncated: bool = False,
              epochs: int = 2, beta: float = .1, gamma: float = 1., lam: float = .95,
              clip_eps: float = .2, value_coef: float = .5, entropy_coef: float = .01,
-              attention_mask=None, use_cache=False,
-              mini_batch_size=None, micro_batch_size=None, shuffle=False) -> dict[str, Tensor]:
+              attention_mask,
+              mini_batch_size, micro_batch_size, shuffle=False) -> dict[str, Tensor]:
     """采样一次，在固定数据上做多轮 PPO 更新。
     Collect one rollout and perform multiple passes of PPO updates on it.
 
@@ -56,17 +56,17 @@ def ppo_step(actor: nn.Module, critic: nn.Module, reference: nn.Module | None, o
            unclipped and clipped squared value errors.
 
     生成与回放 / Generation and replay
-        attention_mask: 可选布尔左填充掩码 [B,P]，每行至少一个有效词元。回放拼接回答掩码。
-        If supplied, pass the left-padding mask extended with valid response positions as
+        attention_mask: 布尔左填充掩码 [B,P]，每行至少一个有效词元。回放拼接回答掩码。
+        Pass the left-padding mask extended with valid response positions as
         attention_mask= to every full forward, sliced to the input width. Reject empty or gapped prompts.
-        use_cache=True 时先预填充，之后仅输入最新词元，按存活行同步缩减缓存。
+        先预填充，之后仅输入最新词元，按存活行同步缩减缓存。
         Cached generation: prefill(ids, mask), then decode(last_ids [N,1], mask, cache)
-        return (next_logits [N,V], cache). Mask covers the whole prefix or is None.
+        return (next_logits [N,V], cache). Mask covers the whole prefix.
         On shrinkage use select_cache(cache, local_indices) before decoding. Never cache replay.
 
     分批更新 / Batched updates
-        mini_batch_size、micro_batch_size 均以提示为单位，默认整批。组不拆散，优势和旧概率固定。
-        Positive sizes count prompts. Default to one full batch. Shuffle once per epoch via
+        mini_batch_size、micro_batch_size 均为必填正整数，以提示为单位。组不拆散，优势和旧概率固定。
+        Positive sizes count prompts. Shuffle once per epoch via
         randperm with generator if shuffle=True. Keep prompt groups together and statistics frozen.
         每个 mini-batch 清梯度一次，逐 micro-batch 反传，按整个 mini-batch 的分母归一化后更新一次。
         Accumulate micro-batch sums divided by the mini-batch denominator, then step once.
@@ -118,7 +118,7 @@ def ppo_step(actor: nn.Module, critic: nn.Module, reference: nn.Module | None, o
 
     with torch.no_grad():
         ids, mask, old = generate(actor, prompt_ids, attention_mask, max_new_tokens,
-                                  temperature, generator, use_cache)
+                                  temperature, generator)
         snapshot = replay(critic, prompt_ids, attention_mask, ids, mask, final=True)[..., 0]
         values = snapshot[:, :-1].masked_fill(~mask, 0)
         truncated = ~ids.eq(0).any(1) & bootstrap_truncated
@@ -146,7 +146,7 @@ def ppo_step(actor: nn.Module, critic: nn.Module, reference: nn.Module | None, o
         advantages = ((raw - mean) / (std + 1e-8)).masked_fill(~mask, 0)
 
     def numerator(ix):
-        attn = None if attention_mask is None else attention_mask[ix]
+        attn = attention_mask[ix]
         args = prompt_ids[ix], attn, ids[ix], mask[ix]
         valid = mask[ix]
         logits = replay(actor, *args)[valid] / temperature

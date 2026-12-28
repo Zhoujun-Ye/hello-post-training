@@ -14,51 +14,6 @@ Keep the full interaction history while distinguishing policy actions from envir
 
 import torch
 
-from exercises._agentic_types import Rollout, Turn
-
-
-def collect_rollout(env, policy, max_turns):
-    """在内存环境中采集一条轨迹。 / Collect one episode in memory.
-
-    公式与步骤 / Formula & Steps:
-        重置一次。每轮把初始观测和此前所有动作、观测对组成不可变元组交给策略，再执行动作。
-        Reset once. At each turn pass the full immutable tuple (initial observation, then all
-        action/observation pairs) to policy. Record the transition before checking for a stop.
-
-    参数与形状 / Args & Shapes:
-        env.step(action) 返回观测、奖励、终止和截断标志；policy 从历史选动作，max_turns 限制轮数。
-        env.step returns (observation, reward, terminated, truncated); policy maps history to
-        an action ID. max_turns is the integer action budget.
-
-    返回 / Returns:
-        Rollout 含初始观测、有序轮次和两个标志。 / Rollout with initial observation, ordered
-        Turn(action, observation, reward) records including the last one, and both flags.
-
-    约束与边界 / Rules & Edge Cases:
-        max_turns < 1 时在重置前抛出 ValueError。任一标志或预算耗尽即停。
-        真实终止优先；若未终止就耗尽预算，则记为截断。
-        Raise ValueError before reset for max_turns < 1. Stop on either flag or budget exhaustion.
-        Termination overrides truncation; exhausting the budget without termination is truncation.
-
-    提示 / Hint:
-        仅用给定环境和策略，不调用外部工具。 / Use only the supplied env and policy, never external tools.
-    """
-    if max_turns < 1:
-        raise ValueError("Expected a positive turn budget")
-    initial = env.reset()
-    history = [initial]
-    turns = []
-    for _ in range(max_turns):
-        action = policy(tuple(history))
-        observation, reward, terminated, truncated = env.step(action)
-        # Record the final transition even when both flags are set.
-        turns.append(Turn(action, observation, reward))
-        if terminated or truncated:
-            return Rollout(initial, tuple(turns), terminated, truncated and not terminated)
-        history.extend((action, observation))
-    return Rollout(initial, tuple(turns), False, True)
-
-
 def action_mask(roles):
     """标出策略采样的位置。 / Mark policy-sampled tokens.
 
@@ -84,7 +39,7 @@ def action_mask(roles):
 def collect_span_batch(envs, policy, max_turns):
     """采集并右填充多条变长轨迹。 / Collect and right-pad variable-length trajectories.
     每个环境返回非空 token 元组，策略接收完整扁平历史元组，返回非空动作元组。
-    Use the same stop rules as collect_rollout. reset and observations are nonempty ID tuples.
+    Stop on either flag or budget exhaustion (truncation). Termination takes precedence. reset and observations are nonempty ID tuples.
     Pass each nonempty policy action tuple intact to env.step. Keep the final observation.
     返回字典 / Return a dict padded to longest history L and most turns K in this batch:
     input_ids [B,L] pad 0, roles [B,L] (0 prompt, 1 action, 2 observation, 3 padding),

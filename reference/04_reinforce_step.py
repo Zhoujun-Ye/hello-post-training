@@ -21,7 +21,7 @@ from ._rollout import generate, score
 
 def reinforce_step(actor, optimizer, prompt_ids, verify, generator, *,
               group_size, max_new_tokens, temperature=1.,
-              attention_mask=None, use_cache=False):
+              attention_mask):
     """采集一批回答并更新一次。 / Collect one rollout batch and take exactly one optimizer step.
 
     公式与步骤 / Formula & Steps:
@@ -43,12 +43,12 @@ def reinforce_step(actor, optimizer, prompt_ids, verify, generator, *,
            L = -mean_over_responses(score * sum_valid_t log_prob_t).
 
     生成与回放 / Generation and replay
-        attention_mask: 可选布尔左填充掩码 [B,P]，每行至少一个有效词元。回放拼接回答掩码。
-        If supplied, pass the left-padding mask extended with valid response positions as
+        attention_mask: 布尔左填充掩码 [B,P]，每行至少一个有效词元。回放拼接回答掩码。
+        Pass the left-padding mask extended with valid response positions as
         attention_mask= to every full forward, sliced to the input width. Reject empty or gapped prompts.
-        use_cache=True 时先预填充，之后仅输入最新词元，按存活行同步缩减缓存。
+        先预填充，之后仅输入最新词元，按存活行同步缩减缓存。
         Cached generation: prefill(ids, mask), then decode(last_ids [N,1], mask, cache)
-        return (next_logits [N,V], cache). Mask covers the whole prefix or is None.
+        return (next_logits [N,V], cache). Mask covers the whole prefix.
         On shrinkage use select_cache(cache, local_indices) before decoding. Never cache replay.
 
     参数与形状 / Args & Shapes:
@@ -88,7 +88,7 @@ def reinforce_step(actor, optimizer, prompt_ids, verify, generator, *,
 
     with torch.no_grad():
         ids, mask, old = generate(actor, prompt_ids, attention_mask, max_new_tokens,
-                                  temperature, generator, use_cache, group_size)
+                                  temperature, generator, group_size)
         scores = verify(ids, mask).detach().float()
         if not torch.isfinite(scores).all():
             raise ValueError("Nonfinite verifier score")

@@ -1,14 +1,27 @@
-[简体中文](../../zh/part4-rsi/ch27_rsi_rl_foundations.md) · **English** · [Tutorial Index](../README.md) · [Repository Home](../../../README.md)
+[简体中文](../../zh/part4-rsi/ch27_rsi_rl_foundations.md) · **English** · [Tutorial Index](../README.md) · [Repository Home](../../../README_EN.md)
 
 # Chapter 27 · RSI as Outer-Loop Policy Iteration
 
-## 1. Overview & Core Question
+> [!NOTE]
+> **Core Question**: If extra compute solves more tasks, how can we tell whether the model improved its successor’s training recipe?
+>
+> **Learning Goals**: Separate search gains, transfer and recursive gains. Design a cost-matched control.
+>
+> **Prerequisites & Exercises**: Chapters 3, 9 and 26; revisit Exercise 38.
+>
+> **Est. Time**: 35 minutes.
+
+## 1. Why This Matters: A Concrete Scenario
 
 A coding model goes from 40% to 46% on independent tests. Its training data included tests it wrote itself. Did writing tests help? The missing number is what the **same 40% model** would have achieved by spending that entire budget on the original training recipe.
 
 Recursive Self-Improvement (RSI) asks a second question after “Did the policy improve?”: **Did the policy change how its successor learns, making subsequent compute more productive?** This is Outer-Loop Policy Iteration. The object being redesigned is the training process itself.
 
-## 2. Intuition & Visual Walkthrough
+## 2. Visual Intuition & Worked Example
+
+![Figure 13: Search and verification supply examples; held-out evaluation removes search after the update](../../../assets/figures/fig13_rsi_search_distill.svg)
+
+Follow the left side. Stop before distillation and the original policy can already solve more tasks with extra attempts. After distillation, remove search to test the weights. To price the **change of recipe**, add the control branch below.
 
 ```mermaid
 flowchart TD
@@ -33,7 +46,7 @@ Fork the checkpoint. Give each branch 100 compute units. The upgraded branch spe
 
 The first two comparisons can both be positive while the third is negative. And a gap between search and one try is not a pool of points guaranteed to transfer.
 
-## 3. Core Mathematics & Algorithm
+## 3. Core Math & Algorithm Breakdown
 
 ### What changes between generations?
 
@@ -73,6 +86,15 @@ More total gain can simply mean more compute. For the same start and budget defi
 
 In the example this is $(6-8)/100=-0.02$ percentage points per unit. With an unchanged stack the population contrast is zero. With a useful upgrade, both learning curves might flatten as tasks saturate; the relevant test is a **sustained positive difference**, not whether each new slope exceeds the previous slope.
 
+Put the example in a budget ledger. Gains are in percentage points.
+
+| Branch | Propose and check | Train | Gain | Gain per unit |
+|---|---:|---:|---:|---:|
+| Upgraded | 30 | 70 | 6 | 0.06 |
+| Frozen | 0 | 100 | 8 | 0.08 |
+
+Divide 6 by 70 alone and you get about 0.086, apparently beating the control. Omitting the 30 units spent writing and checking tests reverses the conclusion.
+
 ### Locate the bottleneck in the gradient
 
 ```math
@@ -84,7 +106,7 @@ In the example this is $(6-8)/100=-0.02$ percentage points per unit. With an unc
 2. **Can the policy see and trust the distinction?** A harness that hides a failed assertion aliases different states. A reward $R=R^{\star}+\delta$ may favor the wrong action even with perfect observations. Replay failures with richer observations or independent grading before increasing sample count.
 3. **Where does credit land?** A final score repeated over 100 decisions may bury the one useful edit. Inspect step baselines, advantage variance and sign-specific clipping. Test a proposed estimator, schedule or kernel in isolation before attributing gains to the agent that proposed it.
 
-## 4. Pitfalls & Practical Insights
+## 4. Engineering Insights & Common Pitfalls
 
 > [!WARNING]
 > A uniform group kills the centered outcome term $R_i-\bar{R}$, not every gradient. An uncentered return can still produce sample noise; a teacher can distinguish two failures.
@@ -99,20 +121,55 @@ In the example this is $(6-8)/100=-0.02$ percentage points per unit. With an unc
 
 Revisit exercise 38 · [38_search_distill.py](../../../exercises/38_search_distill.py) · [Tests](../../../tests/test_38_search_distill.py) · [Worked answer](../../../reference/38_search_distill.py)
 
+### Read a round as a measurement
+
+**Exercise 38 data flow** · `sequence_distill_round` takes `prompts` and a boolean left-padding `attention_mask`, both `[N,P]`. The boolean `[N]` splits `train` and `heldout` must be nonempty and disjoint. Both `k` and `T=max_new_tokens` must be positive.
+
+1. Use Exercise 04’s cached generation without gradients on only the `B` training prompts. Draw `k` sequences each at temperature 1. Keep the first EOS 0, then zero-pad and mask. Under `no_grad` call `verify(ids, mask)` once on response `ids` and boolean `mask`, both `[B,k,T]`, for boolean `accepted [B,k]`.
+2. Replay only accepted sequences for differentiable SFT without a cache. Keep duplicates. Average valid response-token NLL within each draw, then passes per prompt, then solved prompts. If none pass, return scalar zero `loss` and skip both the gradient forward and optimizer step.
+3. Before and after the round, call `evaluate(actor, heldout_prompts, heldout_mask)` under `no_grad` for unaided held-out Pass@1, never for training. Return a detached dictionary: `ids`, `mask`, `accepted` and four scalars `loss`, `coverage`, `before`, `after`. Divide the number of training prompts with any pass by `B` for `coverage`.
+
+Here `k` counts attempts per prompt, **not generations**. Which return fields would let you compute recursive gains? None records the cost or a frozen-recipe run. Log both separately. [Chapter 28](ch28_rsi_search_distill_evolution.md) walks through the implementation.
+
 ```bash
 POSTTRAINLAB_TARGET=exercises bash run-test 38
 POSTTRAINLAB_TARGET=reference bash run-test 38
 ```
 
-Read `search_distill_round` as a measurement instrument. `coverage` counts training prompts with any accepted candidate. `before` and `after` are exact Held-Out Pass@1 under `truth` without search. `verified_loss` supplies the imitation update. The argument `k` counts attempts, **not generations**. No field records a frozen-stack branch or total compute.
+### Self-check
 
 1. Could doubling `k` increase coverage with no change to the starting weights? Which comparison would test transfer?
+
+<details>
+<summary>Show answer</summary>
+
+Yes. With a 0.4 pass probability, two independent draws cover 64% in expectation and four cover 87.04%, with no weight change. For transfer compare `before` and `after` on the same held-out prompts with the same single-attempt budget.
+
+</details>
+
 2. If productivity falls from 0.06 to 0.04 while the matched frozen control falls from 0.05 to 0.01, what happened to the recursive gap?
 
-## 6. Further Reading & Navigation
+<details>
+<summary>Show answer</summary>
+
+The paired gap rises from 0.06 minus 0.05, or 0.01, to 0.04 minus 0.01, or 0.03. The upgraded branch slows down but its relative advantage grows by 0.02.
+
+</details>
+
+## 6. Summary & Further Reading
+
+- Freeze weights to measure search gains. Fix inference cost to measure transfer.
+- Compare recipes from the same checkpoint at equal total cost to measure recursive gains.
+- When every attempt fails, inspect coverage, observations and grading before changing credit assignment.
+
+Next, open the training branch. If one prompt passes three times, should it count three times as much?
+
+**Further reading**
 
 [Expert Iteration](https://arxiv.org/abs/1705.08439) · [STaR](https://arxiv.org/abs/2203.14465) · [DeepSeekMath](https://arxiv.org/abs/2402.03300)
 
-[ALGORITHMS.md](../../../ALGORITHMS.md)
+[Algorithm index](../../../ALGORITHMS.md)
 
-[Previous: 26](../part3-agentic-rl/ch26_agentic_context_scaling.md) · [Next: 28](ch28_rsi_search_distill_evolution.md)
+---
+
+[Previous: 26](../part3-agentic-rl/ch26_agentic_context_scaling.md) · [Tutorial Index](../README.md) · [Next: 28](ch28_rsi_search_distill_evolution.md)

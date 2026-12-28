@@ -2,22 +2,49 @@
 
 # Chapter 02 · Bellman Equations
 
-## Overview & Core Question
+> [!NOTE]
+> **Core Question**: How can a one-step calculation account for an entire answer?<br>
+> **Learning Goals**: Perform a Bellman backup, separate evaluation from control and prove convergence under discounting.<br>
+> **Prerequisites & Exercises**: Chapter 01, matrix multiplication and geometric series. Pencil and paper only.<br>
+> **Est. Time**: 30 min
 
-How can we value a prefix without listing every possible ending? Suppose someone gives us the correct values of all one-token extensions. We only need to score the next step and combine those numbers. A **Bellman backup** does just that. How we combine them depends on whether we want to evaluate the current policy or find a better one.
+## 1. Why This Matters: A Concrete Scenario
 
-## Intuition & Visual Walkthrough
+The coding assistant has written the main loop but missed the empty-array case. It can emit EOS now or add a guard. How much could you gain by changing its habit of stopping early? A colleague has already cached the expected score for every one-token extension. Do you need to run the tests again?
+
+First ask whose continuations went into the cache. **Let the current policy finish** and **make the best choice from now on** answer different questions. A Bellman backup combines the immediate reward with the appropriate continuation value.
+
+## 2. Visual Intuition & Worked Example
 
 At $s$ the model can finish for 0.6 or continue for zero immediate reward to a state $u$ whose only action earns 1 and ends the episode. Let $\gamma=0.9$ and let the policy finish with probability 0.75.
 
-```text
-s -- finish   (+0.6) -----------------> terminal
-s -- continue (+0.0) --> u -- (+1.0) --> terminal
+```mermaid
+flowchart LR
+    S["V(s)"] --> F["Q(s, a): finish"]
+    S --> C["Q(s, a): continue"]
+    F --> T["V(s') = 0"]
+    C --> U["V(s') = V(u) = 1"]
+    class S,T,U state
+    class F,C action
+    classDef state fill:#e5f6f3,stroke:#14675e,color:#102e31,stroke-width:2px
+    classDef action fill:#e8f1ff,stroke:#28568b,color:#142f50,stroke-width:2px
 ```
 
-Working backward gives $V^\pi(u)=1$. The two choices at $s$ are worth $0.6$ and $0.9$. **Evaluation** gives $0.75(0.6)+0.25(0.9)=0.675$. **Optimal control** gives $0.9$. If we start with zeros and update all states simultaneously, the first optimality sweep gives $V_1(s)=0.6$. Only the second sweep sees the reward through $u$.
+**Read left to right to follow a choice. Compute right to left to price it.** The left node is the undecided prefix, the middle fixes an action and the right shows its successor. The upper zero is the value *after* submitting. The 0.6 payout belongs to the transition.
 
-## Core Mathematics & Algorithm
+1. **Fill the right column.** Nothing remains at termination. State $u$ has just one action worth 1, so $V^\pi(u)=1$.
+2. **Fill the middle.** Finishing is worth $0.6+0.9\cdot0=0.6$. Continuing is worth $0+0.9\cdot1=0.9$.
+3. **Fill the left.** Evaluating the policy gives $0.75(0.6)+0.25(0.9)=0.675$. Optimal control takes the larger value, 0.9. Here there are no later choices, so changing the first decision alone gains $0.9-0.675=0.225$.
+
+What if the cache starts at zero? Lay a blank sheet over the old table for each sweep. Write new values on the sheet but read only from the old table. That's synchronous value iteration.
+
+| Optimality sweep | $V_k(u)$ | $V_k(s)$ | What was visible at $s$? |
+| --- | ---: | ---: | --- |
+| 0 | 0 | 0 | Initial guesses |
+| 1 | 1 | 0.6 | $V_1(s)=0.6$ uses the old $V_0(u)$ |
+| 2 | 1 | 0.9 | The backup can finally use $V_1(u)=1$ |
+
+## 3. Core Math & Algorithm Breakdown
 
 ### Bellman expectation equations
 
@@ -27,6 +54,8 @@ Pull out the first term of the return and relabel the rest with $m=k-1$. This id
 G_t=R_{t+1}+\gamma\sum_{m=0}^{T-t-2}\gamma^m R_{t+m+2}
 =R_{t+1}+\gamma G_{t+1},\qquad G_T=0.
 ```
+
+No assumption about policy quality entered here. We split the same stream of payments into now and later. Every later payment moved back one step, hence the extra discount.
 
 Fix $(s,a)$ and take expectations. The first term gives $r(s,a)$. Condition the second on $S_{t+1}=s'$: by the Markov property the past no longer changes the expected continuation, so the inner mean is $V^\pi(s')$.
 
@@ -47,7 +76,7 @@ Q^\pi(s,a)=r(s,a)+\gamma\sum_{s'}P(s'\mid s,a)\sum_b\pi(b\mid s')Q^\pi(s',b).
 For token generation, appending a chosen token fixes the successor. Only the token draw remains to be averaged for deterministic rewards:
 
 ```math
-V^\pi(x,y_{\lt t})=\mathbb{E}_ {y_t\sim\pi(\cdot\mid x,y_{\lt t})}
+V^\pi(x,y_{\lt t})=\mathbb{E}_{y_t\sim\pi(\cdot\mid x,y_{\lt t})}
 [r_t+\gamma V^\pi(x,y_{\le t})].
 ```
 
@@ -66,6 +95,8 @@ P^\pi(s,s')=\sum_a\pi(a\mid s)P(s'\mid s,a).
 V^\pi=r^\pi+\gamma P^\pi V^\pi
 \quad\Longleftrightarrow\quad (I-\gamma P^\pi)V^\pi=r^\pi.
 ```
+
+In our example the row for $s$ reads $V^\pi(s)=0.45+0.9\cdot0.25 V^\pi(u)$. The expected immediate reward is $0.45=0.75\cdot0.6$, and only one draw in four reaches $u$. Substituting $V^\pi(u)=1$ recovers 0.675.
 
 Why does the inverse exist for $\gamma\lt 1$? Put $M=\gamma P^\pi$. Nonnegative rows give $\Vert P^\pi\Vert_\infty=1$, so $\Vert M^k\Vert_\infty\le\gamma^k$. Multiplication cancels every interior power:
 
@@ -99,6 +130,10 @@ Notice where the maximum sits: the next action can depend on the observed succes
 (\mathcal{T}^{\star} V)(s)=\max_a F_V(s,a).
 ```
 
+### Why can a bad initial guess still converge?
+
+Imagine two tables whose worst disagreement is 10 points. At a discount of 0.9 a backup leaves at most 9 points of disagreement. The interesting case is when the two tables pick different winners.
+
 **Contraction proof.** Set $d=\Vert U-V\Vert_\infty=\max_s|U(s)-V(s)|$. Rewards cancel, and a probability average cannot amplify the largest difference, so $|F_U-F_V|\le\gamma d$ pointwise. Another average preserves the bound. So does a maximum, even if the winning action changes: $f(a)\le\max_b g(b)+\max_b|f(b)-g(b)|$. Maximize the left and swap $f,g$ to obtain
 
 ```math
@@ -128,25 +163,47 @@ for s in nonterminal_states:
 return V, policy
 ```
 
-## Pitfalls & Practical Insights
+## 4. Engineering Insights & Common Pitfalls
 
 > [!WARNING]
-> At $\gamma=1$ there is no strict contraction here. For a bounded prefix tree, fix the terminal boundary and work back one depth at a time. Each layer is uniquely determined by the next. Do not invert the full absorbing-state system at discount one.
+> **Singular matrix? Check the discount and terminal row.** At $\gamma=1$ there is no strict contraction here. For a bounded prefix tree, fix the terminal boundary and work back one depth at a time. Each layer is uniquely determined by the next. Do not invert the full absorbing-state system at discount one.
 
-> [!NOTE]
-> With $n$ states and $m$ actions, dense solving costs $O(n^3)$ and a dense sweep $O(n^2m)$. Even with cheap deterministic transitions, a single prompt can branch into $|\mathcal{V}|^T$ strings of length $T$. Sampling and learned value functions avoid storing this tree.
+> [!TIP]
+> **Estimate the table size before allocating it.** With $n$ states and $m$ actions, dense solving costs $O(n^3)$ and a dense sweep $O(n^2m)$. Even with cheap deterministic transitions, a single prompt can branch into $|\mathcal{V}|^T$ strings of length $T$. Sampling and learned value functions avoid storing this tree.
 
-## Hands-On Exercises & Self-Check
+> [!TIP]
+> **Got 0.9 on the first sweep?** Log the successor value you read. Writing `u` back before computing `s` gives an in-place update. It can be faster, but its intermediate tables need not match the synchronous ones.
+
+## 5. Hands-On Exercises & Self-Check
 
 Reading only. Try the opening tree again with $\gamma=0.5$ and compare a synchronous sweep with updating $u$ first in place.
 
-1. At what discount do the two actions tie?
-2. Why does a martingale allow a particular token to raise the value?
+Starting from zeros, a synchronous first sweep prices “continue” at 0. Updating $u$ first prices it at 0.5. Both still pick “finish” at 0.6. Looking only at the winning value hides the difference.
 
-## Further Reading & Navigation
+**Check 1** · At what discount do the two actions tie?
 
-[Sutton & Barto, Ch. 3–4](https://www.andrew.cmu.edu/course/10-703/textbook/BartoSutton.pdf)
+<details><summary><b>Reveal Answer</b></summary>
 
-[Algorithm sources](../../../ALGORITHMS.md)
+Continuing pays $\gamma\cdot1$ in present units. Finishing pays 0.6. They tie at $\gamma=0.6$; below that, finishing wins.
 
-[← Previous](ch01_fundamentals.md) · [Next →](ch03_policy_gradient_baselines.md)
+</details>
+
+**Check 2** · Why does a martingale allow a particular token to raise the value?
+
+<details><summary><b>Reveal Answer</b></summary>
+
+A martingale constrains the conditional average, not every path. In Chapter 01 a rise of 0.1 with probability 0.75 offsets a fall of 0.3 with probability 0.25. This comparison assumes no discount and no reward on that step.
+
+</details>
+
+## 6. Summary & Further Reading
+
+- Split return into one reward and a discounted tail. Conditional expectation turns that identity into a Bellman equation.
+- Evaluation averages actions under the policy. Optimal control selects the maximum. Both average over environmental transitions.
+- Discounts below one shrink the worst disagreement. A bounded prefix tree also permits backward induction from its leaves.
+
+**Next:** When even one layer of vocabulary-wide action values is too expensive, can we update the policy from a single sample and its score?
+
+[Sutton & Barto, Ch. 3–4](https://www.andrew.cmu.edu/course/10-703/textbook/BartoSutton.pdf) · [Algorithm sources](../../../ALGORITHMS.md)
+
+[← Previous 01 RL Fundamentals](ch01_fundamentals.md) · [Next 03 Policy Gradients and Baselines →](ch03_policy_gradient_baselines.md)

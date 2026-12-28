@@ -2,6 +2,7 @@ import math
 import unittest
 
 import torch
+from _causal import TokenLM
 
 from _causal import TinyLM, check_generation, check_replay
 
@@ -12,9 +13,9 @@ topic = load("11_ppo_step")
 
 class TrainingStepTests(unittest.TestCase):
     def setUp(self):
-        self.actor = torch.nn.Embedding(4, 2)
-        self.critic = torch.nn.Embedding(4, 1)
-        self.ref = torch.nn.Embedding(4, 2)
+        self.actor = TokenLM(4, 2)
+        self.critic = TokenLM(4, 1)
+        self.ref = TokenLM(4, 2)
         with torch.no_grad():
             for model in (self.actor, self.critic, self.ref):
                 model.weight.zero_()
@@ -22,6 +23,9 @@ class TrainingStepTests(unittest.TestCase):
         self.opt = torch.optim.SGD([self.actor.weight, self.critic.weight], lr=.1)
 
     def run_step(self, verify, **kwargs):
+        kwargs.setdefault("attention_mask", torch.ones_like(self.prompts, dtype=torch.bool))
+        kwargs.setdefault("mini_batch_size", len(self.prompts))
+        kwargs.setdefault("micro_batch_size", len(self.prompts))
         return topic.ppo_step(self.actor, self.critic, self.ref, self.opt, self.prompts,
                               verify, torch.Generator().manual_seed(7),
                               max_new_tokens=kwargs.pop("max_new_tokens", 1), **kwargs)
@@ -170,13 +174,13 @@ class TrainingStepTests(unittest.TestCase):
         self.prompts = torch.tensor([[2, 1], [1, 2]])
         attention = torch.tensor([[False, True], [True, True]])
         outputs = []
-        for micro in (None, 1):
+        for micro in (2, 1):
             self.actor, self.ref = CachedLM(), CachedLM()
             self.critic = Critic(3, 1)
             self.critic.weight.data.zero_()
             self.opt = torch.optim.SGD([self.actor.table, self.critic.weight], lr=.2)
             out = self.run_step(lambda *_: torch.tensor([1., -1.]), max_new_tokens=3,
-                                attention_mask=attention, use_cache=True, micro_batch_size=micro)
+                                attention_mask=attention, micro_batch_size=micro)
             self.assertEqual(out["mask"].sum(1).tolist(), [1, 2])
             self.assertEqual(self.actor.calls[1][1].tolist(), [1])
             outputs.append((out["losses"], self.critic.weight.detach()))

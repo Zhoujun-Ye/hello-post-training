@@ -1,0 +1,123 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 496" width="960" height="496" role="img" aria-labelledby="title desc">
+  <title id="title">Hello Post-Training: curriculum map</title>
+  <desc id="desc">Four parts lead from reinforcement learning foundations to recursive self-improvement. Appendix A connects policy gradients and KL across all 29 chapters.</desc>
+  <defs>
+    <pattern id="paper" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#c2e2d7" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect x="1" y="1" width="958" height="494" rx="18" fill="#f4fbf7" stroke="#c2e2d7" stroke-width="2"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Arial, sans-serif" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M2 19Q2 2 19 2H941Q958 2 958 19V71H2Z" fill="url(#paper)" opacity=".55"/>
+    <path d="M2 71L958 71" fill="none" stroke="#c2e2d7" stroke-width="1.5"/>
+    <rect x="28" y="18" width="49" height="36" rx="7" fill="#007c71" stroke="none" stroke-width="1.5"/>
+    <text x="52.5" y="41.0" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">00</text>
+    <text x="93" y="45" text-anchor="start" font-size="26" font-weight="750" fill="#132f3c">Hello Post-Training: curriculum map</text>
+    <path d="M806 51C839 51 827 24 859 24M836 37Q844 52 871 52" fill="none" stroke="#007c71" stroke-width="2.4" stroke-dasharray="4 6"/>
+    <circle cx="876" cy="52" r="4" fill="#ffffff" stroke="#007c71" stroke-width="2"/>
+    <path d="M904 16Q906 11 909 16L915 28L929 30Q934 31 930 35L920 45L922 58Q923 63 918 61L906 54L894 61Q889 63 890 58L892 45L882 35Q878 31 883 30L897 28Z" fill="#ffc84b" stroke="#132f3c" stroke-width="2.6"/>
+    <path d="M901 36v4m10-4v4" fill="none" stroke="#132f3c" stroke-width="2.7"/>
+    <rect x="26" y="97" width="212" height="298" rx="12" fill="#ffffff" stroke="#007c71" stroke-width="1.5"/>
+    <rect x="27" y="98" width="210" height="97" rx="11" fill="#d9f4ea" stroke="none" stroke-width="1.5"/>
+    <text x="41" y="123" text-anchor="start" font-size="14" font-weight="750" fill="#132f3c">PART I</text>
+    <text x="223" y="123" text-anchor="end" font-size="14" font-weight="600" fill="#43606e">Ch 01-05</text>
+    <text x="41" y="154" text-anchor="start" font-size="18" font-weight="750" fill="#132f3c">RL</text>
+    <text x="41" y="177" text-anchor="start" font-size="18" font-weight="750" fill="#132f3c">Foundations</text>
+    <circle cx="44" cy="216" r="3.2" fill="#007c71" stroke="none" stroke-width="2"/>
+    <text x="57" y="221" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">MDPs &amp; returns</text>
+    <circle cx="44" cy="242" r="3.2" fill="#007c71" stroke="none" stroke-width="2"/>
+    <text x="57" y="247" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">Bellman equations</text>
+    <circle cx="44" cy="268" r="3.2" fill="#007c71" stroke="none" stroke-width="2"/>
+    <text x="57" y="273" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">Policy gradients</text>
+    <circle cx="44" cy="294" r="3.2" fill="#007c71" stroke="none" stroke-width="2"/>
+    <text x="57" y="299" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">Baselines &amp; critics</text>
+    <circle cx="44" cy="320" r="3.2" fill="#007c71" stroke="none" stroke-width="2"/>
+    <text x="57" y="325" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">TD learning</text>
+    <circle cx="44" cy="346" r="3.2" fill="#007c71" stroke="none" stroke-width="2"/>
+    <text x="57" y="351" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">n-step returns</text>
+    <circle cx="44" cy="372" r="3.2" fill="#007c71" stroke="none" stroke-width="2"/>
+    <text x="57" y="377" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">GAE</text>
+    <circle cx="248" cy="146" r="14" fill="#132f3c" stroke="#ffffff" stroke-width="2"/>
+    <path d="M241 146L253.0 146.0" fill="none" stroke="#ffffff" stroke-width="2"/>
+    <path d="M255 146L249.0 142.6L249.0 149.4Z" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <path d="M132 396L132 427" fill="none" stroke="#007c71" stroke-width="2.5" stroke-dasharray="4 5"/>
+    <circle cx="132" cy="411" r="4" fill="#007c71" stroke="none" stroke-width="2"/>
+    <rect x="258" y="97" width="212" height="298" rx="12" fill="#ffffff" stroke="#2b6cb0" stroke-width="1.5"/>
+    <rect x="259" y="98" width="210" height="97" rx="11" fill="#e8f2fc" stroke="none" stroke-width="1.5"/>
+    <text x="273" y="123" text-anchor="start" font-size="14" font-weight="750" fill="#132f3c">PART II</text>
+    <text x="455" y="123" text-anchor="end" font-size="14" font-weight="600" fill="#43606e">Ch 06-17</text>
+    <text x="273" y="154" text-anchor="start" font-size="18" font-weight="750" fill="#132f3c">LLM</text>
+    <text x="273" y="177" text-anchor="start" font-size="18" font-weight="750" fill="#132f3c">Post-Training</text>
+    <circle cx="276" cy="216" r="3.2" fill="#2b6cb0" stroke="none" stroke-width="2"/>
+    <text x="289" y="221" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">Mid-training &amp; SFT</text>
+    <circle cx="276" cy="242" r="3.2" fill="#2b6cb0" stroke="none" stroke-width="2"/>
+    <text x="289" y="247" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">PPO &amp; DPO</text>
+    <circle cx="276" cy="268" r="3.2" fill="#2b6cb0" stroke="none" stroke-width="2"/>
+    <text x="289" y="273" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">GRPO &amp; Dr. GRPO</text>
+    <circle cx="276" cy="294" r="3.2" fill="#2b6cb0" stroke="none" stroke-width="2"/>
+    <text x="289" y="299" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">DAPO, GSPO, CISPO</text>
+    <circle cx="276" cy="320" r="3.2" fill="#2b6cb0" stroke="none" stroke-width="2"/>
+    <text x="289" y="325" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">OPD &amp; MOPD</text>
+    <circle cx="276" cy="346" r="3.2" fill="#2b6cb0" stroke="none" stroke-width="2"/>
+    <text x="289" y="351" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">Data &amp; verifiers</text>
+    <circle cx="276" cy="372" r="3.2" fill="#2b6cb0" stroke="none" stroke-width="2"/>
+    <text x="289" y="377" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">Async RL</text>
+    <circle cx="480" cy="146" r="14" fill="#132f3c" stroke="#ffffff" stroke-width="2"/>
+    <path d="M473 146L485.0 146.0" fill="none" stroke="#ffffff" stroke-width="2"/>
+    <path d="M487 146L481.0 142.6L481.0 149.4Z" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <path d="M364 396L364 427" fill="none" stroke="#2b6cb0" stroke-width="2.5" stroke-dasharray="4 5"/>
+    <circle cx="364" cy="411" r="4" fill="#2b6cb0" stroke="none" stroke-width="2"/>
+    <rect x="490" y="97" width="212" height="298" rx="12" fill="#ffffff" stroke="#e69519" stroke-width="1.5"/>
+    <rect x="491" y="98" width="210" height="97" rx="11" fill="#fff3d6" stroke="none" stroke-width="1.5"/>
+    <text x="505" y="123" text-anchor="start" font-size="14" font-weight="750" fill="#132f3c">PART III</text>
+    <text x="687" y="123" text-anchor="end" font-size="14" font-weight="600" fill="#43606e">Ch 18-26</text>
+    <text x="505" y="154" text-anchor="start" font-size="18" font-weight="750" fill="#132f3c">Agentic</text>
+    <text x="505" y="177" text-anchor="start" font-size="18" font-weight="750" fill="#132f3c">RL</text>
+    <circle cx="508" cy="216" r="3.2" fill="#e69519" stroke="none" stroke-width="2"/>
+    <text x="521" y="221" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">POMDP &amp; masking</text>
+    <circle cx="508" cy="242" r="3.2" fill="#e69519" stroke="none" stroke-width="2"/>
+    <text x="521" y="247" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">Tool environments</text>
+    <circle cx="508" cy="268" r="3.2" fill="#e69519" stroke="none" stroke-width="2"/>
+    <text x="521" y="273" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">Self-play &amp; cold start</text>
+    <circle cx="508" cy="294" r="3.2" fill="#e69519" stroke="none" stroke-width="2"/>
+    <text x="521" y="299" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">MT-GRPO</text>
+    <circle cx="508" cy="320" r="3.2" fill="#e69519" stroke="none" stroke-width="2"/>
+    <text x="521" y="325" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">Tree-GRPO &amp; GiGPO</text>
+    <circle cx="508" cy="346" r="3.2" fill="#e69519" stroke="none" stroke-width="2"/>
+    <text x="521" y="351" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">VAPO &amp; VinePPO</text>
+    <circle cx="508" cy="372" r="3.2" fill="#e69519" stroke="none" stroke-width="2"/>
+    <text x="521" y="377" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">Replay &amp; context</text>
+    <circle cx="712" cy="146" r="14" fill="#132f3c" stroke="#ffffff" stroke-width="2"/>
+    <path d="M705 146L717.0 146.0" fill="none" stroke="#ffffff" stroke-width="2"/>
+    <path d="M719 146L713.0 142.6L713.0 149.4Z" fill="#ffffff" stroke="#ffffff" stroke-width="1"/>
+    <path d="M596 396L596 427" fill="none" stroke="#e69519" stroke-width="2.5" stroke-dasharray="4 5"/>
+    <circle cx="596" cy="411" r="4" fill="#e69519" stroke="none" stroke-width="2"/>
+    <rect x="722" y="97" width="212" height="298" rx="12" fill="#ffffff" stroke="#d9534f" stroke-width="1.5"/>
+    <rect x="723" y="98" width="210" height="97" rx="11" fill="#fdeae8" stroke="none" stroke-width="1.5"/>
+    <text x="737" y="123" text-anchor="start" font-size="14" font-weight="750" fill="#132f3c">PART IV</text>
+    <text x="919" y="123" text-anchor="end" font-size="14" font-weight="600" fill="#43606e">Ch 27-29</text>
+    <text x="737" y="154" text-anchor="start" font-size="18" font-weight="750" fill="#132f3c">Recursive</text>
+    <text x="737" y="177" text-anchor="start" font-size="18" font-weight="750" fill="#132f3c">Self-Improvement</text>
+    <circle cx="740" cy="216" r="3.2" fill="#d9534f" stroke="none" stroke-width="2"/>
+    <text x="753" y="221" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">Test-time search</text>
+    <circle cx="740" cy="242" r="3.2" fill="#d9534f" stroke="none" stroke-width="2"/>
+    <text x="753" y="247" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">Verify candidates</text>
+    <circle cx="740" cy="268" r="3.2" fill="#d9534f" stroke="none" stroke-width="2"/>
+    <text x="753" y="273" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">Distill winners</text>
+    <circle cx="740" cy="294" r="3.2" fill="#d9534f" stroke="none" stroke-width="2"/>
+    <text x="753" y="299" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">Evolution</text>
+    <circle cx="740" cy="320" r="3.2" fill="#d9534f" stroke="none" stroke-width="2"/>
+    <text x="753" y="325" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">Grounding</text>
+    <circle cx="740" cy="346" r="3.2" fill="#d9534f" stroke="none" stroke-width="2"/>
+    <text x="753" y="351" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">Held-out evaluation</text>
+    <circle cx="740" cy="372" r="3.2" fill="#d9534f" stroke="none" stroke-width="2"/>
+    <text x="753" y="377" text-anchor="start" font-size="15" font-weight="500" fill="#132f3c">Goodhart limits</text>
+    <path d="M828 396L828 427" fill="none" stroke="#d9534f" stroke-width="2.5" stroke-dasharray="4 5"/>
+    <circle cx="828" cy="411" r="4" fill="#d9534f" stroke="none" stroke-width="2"/>
+    <rect x="26" y="427" width="908" height="47" rx="10" fill="#132f3c" stroke="none" stroke-width="1.5"/>
+    <text x="47" y="457" text-anchor="start" font-size="18" font-weight="700" fill="#d9f4ea">Appendix A</text>
+    <path d="M183 439L183 462" fill="none" stroke="#007c71" stroke-width="2"/>
+    <text x="205" y="457" text-anchor="start" font-size="18" font-weight="700" fill="#ffffff">Unified Gradients &amp; KL</text>
+    <text x="911" y="457" text-anchor="end" font-size="16" font-weight="500" fill="#d9f4ea">One notation across all four parts</text>
+  </g>
+</svg>

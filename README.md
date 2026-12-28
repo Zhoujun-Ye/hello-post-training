@@ -4,7 +4,7 @@
 
 <img src="assets/hello-post-training.svg" width="100%" alt="Hello Post-Training">
 
-### 动手学大模型后训练：从策略梯度到 Agentic RL
+### 在 CPU 上，从零写出大模型后训练算法
 
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB)
 ![PyTorch 2.7.1](https://img.shields.io/badge/PyTorch-2.7.1-EE4C2C)
@@ -13,18 +13,13 @@
 ![38 Exercises](https://img.shields.io/badge/38_Exercises-16796A)
 ![Bilingual ZH/EN](https://img.shields.io/badge/Bilingual-ZH%2FEN-365A87)
 
-**[开始练习](#run-tests)** · **[在线阅读教程](docs/zh/README.md)** · [课程目录](#curriculum) · [学习路线](#tracks) · [论文与实现](ALGORITHMS.md)
+**[5 分钟上手](#run-tests)** · **[在线阅读教程](docs/zh/README.md)** · [课程目录](#curriculum) · [学习路线](#tracks) · [论文与实现](ALGORITHMS.md)
 
 </div>
 
-**用 PyTorch 从零实现大模型后训练算法。** 从 RLHF、RLVR 到 Agentic RL，跟着 29 章双语教程做 38 道 CPU 练习。会用张量和 `backward()` 就能开始，无需下载模型权重或数据集。
+**从拿到奖励到调用 `backward()`，中间发生了什么？** 跟着一个 token 走完采样、评分和策略更新，用纯 PyTorch 从零实现 PPO、DPO、GRPO，再让模型学会调用工具。会用张量和自动求导就能开始，不需要 GPU，也不用下载模型权重或数据集。
 
-| 从一个问题开始 | 读原理 | 动手验证 |
-| :--- | :--- | :--- |
-| 为什么短回答的每个 token 分到更多梯度？ | [GRPO 与 DAPO](#ch-10) | [比较多种目标函数](examples/02_rlvr_compare.py) |
-| 如何拆分批次而不改变梯度？ | [PPO](#ch-7) | [实现梯度累积](exercises/11_ppo_step.py) |
-| 工具调用中，哪些 token 应该参与训练？ | [观测掩码](#ch-18) | [检查动作掩码](examples/03_agentic_mask_effect.py) |
-| 为什么通过验证的回答更多，Pass@1 反而更低？ | [搜索与蒸馏](#ch-28) | [观察验证器误判的影响](examples/04_search_distill_loop.py) |
+**29 章双语教程 + 附录 A** · **15 张原创图解** · **38 道可运行练习**，附测试和参考解答 · **4 个 CPU 对比演示**
 
 > **先猜一道题：** 模型回答了两道题，每题答两次。第一题得了 9 分和 9 分，第二题得了 0 分和 2 分。在 GRPO 中，哪个回答的组内优势最大？
 
@@ -37,30 +32,32 @@
 
 </details>
 
-## 你将收获什么
+## 翻开教材看四张图
 
-- 从折扣回报推到策略梯度，比较 PPO、DPO 和 GRPO 各自用什么信号更新策略。
-- 对照 RLVR 中的 DAPO、GSPO 和 CISPO，找出裁剪与归一化改变了哪些梯度。
-- 用 OPD 在学生生成的回答上学习，区分搜索带来的收益与蒸馏后的能力提升。
-- 把工具交互建模为 POMDP，用 Observation Masking 排除观测，再用 Tree-GRPO 和 GiGPO 分配步骤级信用。
+点击图片放大，点击图下的问题跳到对应章节和练习。
 
-## 学习全景图
-
-```mermaid
-flowchart TD
-    A["I · 强化学习基础：Returns · REINFORCE · TD · GAE"] --> B["II · 大模型后训练：SFT · PPO · DPO · GRPO · DAPO · GSPO · CISPO · OPD"]
-    B --> C["III · Agentic RL：POMDP · Masking · MT-GRPO · Tree-GRPO · GiGPO · VAPO"]
-    C --> D["IV · 递归自我改进：Search · Verify · Distill · Grounding"]
-    B -.-> E["附录 A · 统一目标、梯度与 KL 速查"]
-```
-
-<a name="tracks"></a>
-
-## 推荐学习路线
-
-- **路线 A · 从零系统通关**：按第 01 至 29 章顺序读，逐题完成 38 个练习，最后用附录 A 复盘梯度。
-- **路线 B · 算法面试与 RLVR 速通**：先读 03、05 章，再看 07 至 12 章。用第 12、15、20 题解释 KL、组内基线和裁剪。
-- **路线 C · Agentic RL 专项**：从第 09 章的组内比较出发，读 18 至 26 章，做第 31 至 37 题，追踪奖励如何传到每一步。
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <a href="assets/figures/fig05_ppo_clipping_kl.svg"><img src="assets/figures/fig05_ppo_clipping_kl.svg" width="100%" alt="优势正负决定裁剪方向"></a><br>
+      <a href="#ch-7"><b>07 · PPO</b> 哪一侧的梯度归零？</a>
+    </td>
+    <td width="50%" align="center">
+      <a href="assets/figures/fig07_grpo_group_advantage.svg"><img src="assets/figures/fig07_grpo_group_advantage.svg" width="100%" alt="同组优势与长短回答的逐词权重"></a><br>
+      <a href="#ch-9"><b>09 · GRPO</b> 短答为何每个词权重更大？</a>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <a href="assets/figures/fig11_agentic_pomdp_mask.svg"><img src="assets/figures/fig11_agentic_pomdp_mask.svg" width="100%" alt="动作参与损失，观测只作上下文"></a><br>
+      <a href="#ch-18"><b>18 · Agentic RL</b> 工具输出要读，但要学吗？</a>
+    </td>
+    <td width="50%" align="center">
+      <a href="assets/figures/fig13_rsi_search_distill.svg"><img src="assets/figures/fig13_rsi_search_distill.svg" width="100%" alt="搜索、验证和蒸馏后的独立评测"></a><br>
+      <a href="#ch-28"><b>28 · RSI</b> 多试几次，能教会学生吗？</a>
+    </td>
+  </tr>
+</table>
 
 <a name="run-tests"></a>
 
@@ -90,16 +87,34 @@ POSTTRAINLAB_TARGET=reference bash run-test 1
 
 </details>
 
-**纯 CPU 对比演示（见 [examples/README.md](examples/README.md)）**
+### 四个让人恍然大悟的对比演示
+
+还没写完练习也能运行。[演示脚本](examples/README.md)默认加载参考实现，先猜结果，再看输出。
 
 ```bash
 .venv/bin/python examples/02_rlvr_compare.py
 ```
 
-- [examples/01_baseline_variance.py](examples/01_baseline_variance.py) · 对比无基线、均值基线与最优基线的梯度方差
-- [examples/02_rlvr_compare.py](examples/02_rlvr_compare.py) · 对比 GRPO 长度偏差与 PPO / DAPO / GSPO / CISPO 裁剪梯度
-- [examples/03_agentic_mask_effect.py](examples/03_agentic_mask_effect.py) · 对比开/关 Observation Masking 与按词/按轮任务权重
-- [examples/04_search_distill_loop.py](examples/04_search_distill_loop.py) · 对比真值验证蒸馏与代理奖励 Goodhart 坍塌
+| 演示 | 运行前先猜 | 回到原理 |
+| :--- | :--- | :--- |
+| [01 · 基线](examples/01_baseline_variance.py) | 不改变梯度期望，能把方差降到零吗？ | [策略梯度](#ch-3) |
+| [02 · 裁剪](examples/02_rlvr_compare.py) | token 比率达到 1.80，哪些算法还保留梯度？ | [RLVR 变体](#ch-10) |
+| [03 · 工具调用](examples/03_agentic_mask_effect.py) | 把工具返回值也计入损失，会发生什么？ | [动作掩码](#ch-18) |
+| [04 · 蒸馏](examples/04_search_distill_loop.py) | 为什么训练覆盖率越高，留出集 Pass@1 反而越低？ | [验证器审计](#ch-29) |
+
+<a name="tracks"></a>
+
+## 学习全景图与推荐路线
+
+<img src="assets/figures/fig00_curriculum_map.svg" width="100%" alt="Hello Post-Training Curriculum Roadmap">
+
+| 路线 | 适合谁 | 章节 | 重点练习 | 预计用时 |
+| :--- | :--- | :--- | :--- | :--- |
+| **路线 A · 系统学习** | 会张量操作，刚入门 RL | [01–29](#ch-1) + [附录 A](#ch-a) | 1–38 | 35–50 小时 |
+| **路线 B · RLVR 速通** | 准备面试、想对比损失函数 | [03](#ch-3)、[05](#ch-5)、[07–12](#ch-7) | 12、15、20 | 5–8 小时 |
+| **路线 C · Agentic RL** | 正在做工具调用与多轮交互 | [09](#ch-9)、[18–26](#ch-18) | 31–37 | 8–12 小时 |
+
+给仓库点个 Star，方便下次回来继续学。[教程导读](docs/zh/README.md)给每章都配了一道检查理解的问题。
 
 <a name="curriculum"></a>
 
@@ -107,7 +122,7 @@ POSTTRAINLAB_TARGET=reference bash run-test 1
 
 [强化学习基础](#foundations) · [大模型后训练](#post-training) · [Agentic RL](#agentic-rl) · [递归自我改进](#rsi) · [附录 A](#appendix)
 
-全部 29 章与附录 A 均提供中英双语 Markdown 教程，每章直连对应 PyTorch 手撕练习。“复用”指同一题在不同章节中有不同的切入点。
+全部 29 章与附录 A 均提供中英双语 Markdown 教程，有编程任务的章节直连对应 PyTorch 练习。“复用”指同一题在不同章节中有不同的切入点。
 
 <a name="foundations"></a>
 

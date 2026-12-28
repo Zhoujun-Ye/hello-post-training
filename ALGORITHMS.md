@@ -10,8 +10,8 @@ paper's training recipe.
 ## From rollout to update
 
 The [shared reference adapter](reference/_rollout.py) separates generation
-from differentiable replay. In 04, 11, 16–18, 21–24, 26 and the sequence
-variant of 38, left padding is optional. With caching, keep the same active
+from differentiable replay. In 04, 11, 16–18, 21–24, 26, 30 and 38, pass a boolean
+prompt attention mask and use cached decoding. Keep the same active
 rows in the KV cache and the sampler. EOS counts once; later padding never counts.
 
 In 11, 16, 18 and 21–24 a mini-batch is one optimizer step. Split it by
@@ -44,7 +44,7 @@ Observations condition the next action but never become action labels.
 | --- | --- | --- |
 | 09, 11 | [PPO, Eqs. 7, 9](https://arxiv.org/pdf/1707.06347), [OpenAI PPO2](https://github.com/openai/baselines/blob/master/baselines/ppo2/model.py), [LM preferences](https://arxiv.org/pdf/1909.08593) | The clipped surrogate is from PPO. Clipped value regression is a PPO2 convention. The LM update adds sampled KL to rewards, whitens actor advantages only and freezes targets across epochs. |
 | 10, 12 | [DeepSeekMath, §4.1](https://arxiv.org/pdf/2402.03300), [REINFORCE++, Appendix B](https://arxiv.org/pdf/2501.03262) | Compare log ratios (k1) and ratio minus one minus log ratio (k3). The exact enumeration in 12 separates estimator value from gradient through fixed samples. |
-| 13, 14 | [DPO, Eq. 7](https://arxiv.org/pdf/2305.18290) | Subtract the frozen reference preference margin before scaling by beta; use sums, not means, of response log probabilities. |
+| 13, 14 | [DPO, Eq. 7](https://arxiv.org/pdf/2305.18290) | Precompute the frozen reference scores in 14. Subtract the reference preference margin before scaling by beta; use sums, not means, of response log probabilities. |
 | 15, 16 | [DeepSeekMath, §4.1](https://arxiv.org/pdf/2402.03300) | Outcome GRPO: group standardization, token clipping, then equal response weights. Exercise 15 isolates the surrogate; in 16 pass a reference and positive beta for the paper's direct k3 term. Default beta is zero. |
 | 15, 17 | [RLOO, §2.3](https://arxiv.org/pdf/2402.14740) | Subtract the mean of the other responses, then use the summed sequence score. The step uses supplied rewards without an additional reference penalty. |
 | 15, 18 | [REINFORCE++, Eqs. 1, 4-8](https://arxiv.org/pdf/2501.03262) | The base step whitens token returns globally after k1 shaping. The baseline variant in 15 centers by prompt, standardizes globally and adds a separate k2 loss. |
@@ -80,7 +80,7 @@ distributed sampling loop.
 
 | Exercise | Source | What to compare |
 | --- | --- | --- |
-| 31, 32 | [ReAct](https://arxiv.org/pdf/2210.03629), [REINFORCE](https://people.cs.umass.edu/~barto/courses/cs687/williams92simple.pdf) | The interaction loop alternates actions and observations. The one-action-per-turn policy gradient is a lab adaptation, not a ReAct training algorithm. It assumes zero tail value at the turn budget. |
+| 31, 32 | [ReAct](https://arxiv.org/pdf/2210.03629), [REINFORCE](https://people.cs.umass.edu/~barto/courses/cs687/williams92simple.pdf) | The interaction loop alternates actions and observations. Multi-token action spans share turn returns. Only truncated histories can bootstrap. The policy gradient is a lab adaptation, not a ReAct training algorithm. |
 | 33, 38 | [Rejection sampling fine-tuning](https://arxiv.org/pdf/2308.01825), [STaR](https://arxiv.org/pdf/2203.14465) | Keep verified samples. Equal trajectory weighting in 33, the replay mixture and equal solved-prompt weighting in 38 are local choices. Exercise 38 separates proxy acceptance from held-out truth; it does not implement STaR rationalization. |
 | 34, 35 | [DAPO](https://arxiv.org/pdf/2503.14476), [GSPO](https://arxiv.org/pdf/2507.18071) | Adaptations: mask observations, remove infrastructure faults before centering, discount by turn distance, or treat each turn as a sequence. The token and task mass comparisons are diagnostics. |
 | 36 | [Tree-GRPO, Eqs. 6-7](https://arxiv.org/pdf/2509.21240), [GiGPO, §4](https://arxiv.org/pdf/2505.10978) | 36c adds within-tree and pooled prompt z-scores per trajectory. 36a is a separate child-minus-parent diagnostic. 36b uses GiGPO's standardized anchor visits within each task plus episode credit. |

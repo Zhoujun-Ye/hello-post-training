@@ -1,12 +1,27 @@
-[简体中文](../../zh/appendix/appendix_a_theoretical_synthesis.md) · **English** · [Tutorial Index](../README.md) · [Repository Home](../../../README.md)
+[简体中文](../../zh/appendix/appendix_a_theoretical_synthesis.md) · **English** · [Tutorial Index](../README.md) · [Repository Home](../../../README_EN.md)
 
 # Appendix A · A Unified Guide to Post-Training Objectives and Gradients
 
-## 1. Overview & Core Question
+> [!NOTE]
+> **Core Question**: How can two losses report the same KL but backpropagate different gradients?
+>
+> **Learning Goals**: Trace one action through masking, credit, reduction and clipping. Check KL gradients on a tiny vocabulary.
+>
+> **Prerequisites & Exercises**: Chapters 3, 7, 9 and 22; revisit Exercise 12.
+>
+> **Est. Time**: 50 minutes.
 
-Two runs log the same reward and KL. One pushes a rare token up, the other stops updating it. Before comparing algorithm names, ask **who sampled the data, what distinguished the actions, and which factors still receive gradients?** This appendix gives two ways to audit an implementation: trace the coefficient of each token score, then verify the KL gradient on a tiny vocabulary.
+## 1. Why This Matters: A Concrete Scenario
 
-## 2. Intuition & Visual Walkthrough
+You refactor a KL penalty. The scalar matches to six decimal places, but the first optimizer step moves a logit by a different amount. The only change was a `detach()`.
+
+Before comparing algorithm names, ask **who sampled the data, what distinguished the actions, and which factors still receive gradients?** This appendix gives two ways to audit an implementation: trace the coefficient of each token score, then verify the KL gradient on a tiny vocabulary.
+
+## 2. Visual Intuition & Worked Example
+
+![Figure 14: KL directions and the mean gradients of three estimators with fixed sampling weights](../../../assets/figures/fig14_kl_divergences.svg)
+
+At the top, the fitted policy p tries to match a frozen target q. Now read the last row: the value estimates reverse KL but the gradient points to forward KL. To see why, first trace the factors multiplying a single token.
 
 ```mermaid
 flowchart LR
@@ -18,6 +33,13 @@ flowchart LR
 ```
 
 Imagine two responses of lengths 2 and 8. With equal advantages, unit ratios and active gates, response averaging assigns each short token $1/4$ and each long token $1/16$. Token averaging gives every token $1/10$. Before looking at a single reward change, we already know that the relative weight per token changed by a factor of four. These are coefficients, not gradient norms.
+
+| Reduction | Per short token | Per long token | Total share, short vs long |
+|---|---:|---:|---:|
+| Average responses | 1/4 | 1/16 | 50%, 50% |
+| Pool valid tokens | 1/10 | 1/10 | 20%, 80% |
+
+Multiply each coefficient by its response length and check that the two totals sum to one. In the algorithm tables below, first locate the denominator, then identify which factors change with the parameters.
 
 ### Twelve actor updates at a glance
 
@@ -36,7 +58,7 @@ Read the next two tables together. $G$ counts trajectories, $L_i$ counts actions
 | OPD | Student prefixes, $\log\pi_{\mathrm{teacher}}-\log\pi_\theta$ | Fresh or clipped student weight | Token rule; implicit reverse KL |
 | MT-GRPO / MT-GSPO | One episode advantage across turns | Masked token $r$ or turn $s_{i,k}$ with reduction | Token or turn; optional $k_3$ |
 | Tree-GRPO | Branch $v_b$ vs parent $u$: $\hat{V}(v_b)-\hat{V}(u)$ | Masked branch token ratio with reduction | Token or turn; optional $k_3$ |
-| GiGPO | Independent revisits, $\hat{A}_ {i}^{\mathrm{ep}}+\omega\hat{A}_{i,k}^{\mathrm{step}}$ | Masked token ratio with reduction | Token or turn; optional $k_3$ |
+| GiGPO | Independent revisits, $\hat{A}_{i}^{\mathrm{ep}}+\omega\hat{A}_{i,k}^{\mathrm{step}}$ | Masked token ratio with reduction | Token or turn; optional $k_3$ |
 
 | Choice | What it buys | What to inspect first |
 |---|---|---|
@@ -47,7 +69,7 @@ Read the next two tables together. $G$ counts trajectories, $L_i$ counts actions
 | OPD vs multi-turn outcome credit | Dense token distinctions vs direct task outcomes | Noisy teacher gaps vs unrelated turns rewarded together |
 | Tree-GRPO vs GiGPO | Controlled forks vs no explicit branching | Self-inclusion in parent baseline vs sparse equivalent-state revisits |
 
-## 3. Core Mathematics & Algorithm
+## 3. Core Math & Algorithm Breakdown
 
 ### A. From objective to Score-Function Estimator
 
@@ -55,7 +77,7 @@ For fixed reward and environment dynamics, differentiate the trajectory probabil
 
 ```math
 \hat{g}(\theta)=\sum_{i=1}^G\sum_{t=1}^{|z_i|}
-m_{i,t}\thinspace w_{i,t}(\theta)\thinspace\hat{A}_ {i,t}\thinspace g_{i,t}.
+m_{i,t}\thinspace w_{i,t}(\theta)\thinspace\hat{A}_{i,t}\thinspace g_{i,t}.
 ```
 
 This is **already a gradient**, excluding critic losses, separate regularizers and full-vocabulary distillation. $m=1$ on assistant actions, zero on prompts and tool outputs. Mask the score, not the context. A local loss reproducing the direction under gradient descent is $-\sum m\thinspace\mathrm{sg}[w\hat{A}]\log\pi_\theta$, where $\mathrm{sg}$ means Stop-Gradient. Do not apply that detach to the live ratio in a PPO objective before deriving its gradient.
@@ -64,7 +86,7 @@ This is **already a gradient**, excluding critic losses, separate regularizers a
 
 ```math
 \delta_t=R_t+\gamma V_\phi(s_{t+1})-V_\phi(s_t),\qquad
-\hat{A}_ {t}=\sum_{j\ge0}(\gamma\lambda)^j\delta_{t+j}.
+\hat{A}_{t}=\sum_{j\ge0}(\gamma\lambda)^j\delta_{t+j}.
 ```
 
 At $\lambda=1$ the intermediate values telescope, leaving the return minus the baseline at a true terminal with zero bootstrap. Smaller $\lambda$ leaves intermediate critic errors. For independent siblings, $D_i=\frac{G-1}{G}(R_i-\bar{R}_{-i})$ exactly. Inclusive centering thus shrinks the leave-one-out signal uniformly for fixed $G$; dividing by group standard deviation adds a **sample-dependent** scale.
@@ -124,7 +146,7 @@ L_{\mathrm{reward}}=-\sum_y\mathrm{sg}[p(y)]\mathrm{sg}[-d(y)]\log p(y),
 
 Its scalar need not equal $B$. For $p=(0.8,0.2)$ and $q=(0.5,0.5)$, the first-logit forward gradient is $p_1-q_1=0.3$; the reverse gradient is $0.8\cdot0.2\log4\approx0.222$. Direct fixed-sample $k_3$ gives the first, reward shaping the second.
 
-## 4. Pitfalls & Practical Insights
+## 4. Engineering Insights & Common Pitfalls
 
 > [!WARNING]
 > Stale samples replace the outer $p$ by a behavior distribution. Neither $\mathbb{E}_p g=0$ nor cancellation of $p$ against $q/p$ can be used unchanged. A clipped action ratio does not restore the full prefix distribution. Measure realized KL and sign-specific clipping separately.
@@ -139,22 +161,53 @@ Its scalar need not equal $B$. For $p=(0.8,0.2)$ and $q=(0.5,0.5)$, the first-lo
 
 Revisit exercise 12 · [12_kl_gradients.py](../../../exercises/12_kl_gradients.py) · [Tests](../../../tests/test_12_kl_gradients.py) · [Worked answer](../../../reference/12_kl_gradients.py)
 
+### Exercise 12: check the value and gradient separately
+
+Enumerate all tokens in `[B,V]` with finite moderate logits. Use log-softmax, sum over vocabulary, then average over rows. In `kl_objectives(logits, reference)` return forward, reverse and sampled $k_3$ in that order. Freeze the reference throughout; in the third term detach the sampling probabilities only, not the live $p$ in $u$. No Monte Carlo is needed.
+
+In `reward_kl_surrogate(logits, reference)`, freeze both sampling weights and rewards, leaving only the final log probability live. Use `torch.autograd.grad` on fresh graphs to check three equalities: $k_3$ value vs reverse, $k_3$ gradient vs forward, reward-loss gradient vs reverse. Use unequal distributions; at equality all gradients vanish and a broken implementation can look right.
+
+Pass unnormalized logits for both arguments. When starting from probabilities, take their logs first. `reward_kl_surrogate` returns a single scalar, again summing over the vocabulary before averaging the batch. Check that `reference` receives no gradient even if its input requires one.
+
 ```bash
 POSTTRAINLAB_TARGET=exercises bash run-test 12
 POSTTRAINLAB_TARGET=reference bash run-test 12
 ```
 
-Enumerate all tokens in `[B,V]` with finite moderate logits. Use log-softmax, sum over vocabulary, then average over rows. In `kl_objectives` return forward, reverse and sampled $k_3$ in that order. Freeze the reference throughout; in the third term detach the sampling probabilities only, not the live $p$ in $u$. No Monte Carlo is needed.
-
-In `reward_kl_surrogate`, freeze both sampling weights and rewards, leaving only the final log probability live. Use `torch.autograd.grad` on fresh graphs to check three equalities: $k_3$ value vs reverse, $k_3$ gradient vs forward, reward-loss gradient vs reverse. Use unequal distributions; at equality all gradients vanish and a broken implementation can look right.
+### Self-check
 
 1. At $r=0.6$, $A\gt 0$ and bounds $[0.8,1.2]$, why does PPO still update the token? Which weight does CISPO use?
+
+<details>
+<summary>Show answer</summary>
+
+A positive advantage calls for increasing the action probability. At 0.6 the unclipped term is smaller, so PPO keeps the factor 0.6. CISPO instead multiplies the advantage by the detached lower bound 0.8.
+
+</details>
+
 2. Why can finite differences that recompute the sampling weights disagree with autograd on detached $k_3$? Which weights must stay numerically fixed during the perturbation?
 
-## 6. Further Reading & Navigation
+<details>
+<summary>Show answer</summary>
+
+Recomputing the outer probabilities differentiates the full reverse KL. Save the original sampling weights and reference distribution, then recompute only the current probabilities inside the statistic. For the reward surrogate, also hold rewards fixed.
+
+</details>
+
+## 6. Summary & Further Reading
+
+- Identify the sampling distribution and action mask before tracing credit, reduction, ratios and gates.
+- PPO can cut off a local gradient, CISPO caps its weight and GSPO shares a gate across a sequence.
+- At a fixed prefix with fresh, detached sampling weights, the third statistic estimates reverse KL in value but forward KL in mean gradient.
+
+Revisit Chapter 28: with a fixed verified teacher, whose distribution weights the student’s likelihood terms?
+
+**Further reading**
 
 [GAE](https://arxiv.org/abs/1506.02438) · [PPO](https://arxiv.org/abs/1707.06347) · [DeepSeekMath](https://arxiv.org/abs/2402.03300) · [DAPO](https://arxiv.org/abs/2503.14476) · [GSPO](https://arxiv.org/abs/2507.18071) · [GiGPO](https://arxiv.org/abs/2505.10978) · [Approximating KL Divergence](https://joschu.net/blog/kl-approx.html)
 
-[ALGORITHMS.md](../../../ALGORITHMS.md)
+[Algorithm index](../../../ALGORITHMS.md)
 
-[Previous: 29](../part4-rsi/ch29_rsi_grounding_limits.md) · [Next: Tutorial Index](../README.md)
+---
+
+[Previous: 29](../part4-rsi/ch29_rsi_grounding_limits.md) · [Tutorial Index](../README.md) · [Repository Home](../../../README_EN.md)

@@ -21,8 +21,8 @@ from ._rollout import generate, optimize, score
 def dapo_step(actor, optimizer, prompt_ids, verify, generator, *,
               group_size, max_new_tokens, temperature=1., epochs=2, eps_low=.2, eps_high=.28,
               reserve=(), length_window=0,
-              attention_mask=None, use_cache=False,
-              mini_batch_size=None, micro_batch_size=None, shuffle=False):
+              attention_mask,
+              mini_batch_size, micro_batch_size, shuffle=False):
     """采样后用固定回答训练 DAPO。 / Train DAPO on a fixed rollout batch.
 
     公式与步骤 / Formula & Steps
@@ -48,24 +48,24 @@ def dapo_step(actor, optimizer, prompt_ids, verify, generator, *,
         4. 每个 mini-batch 更新一次。 / Step once per mini-batch.
 
     生成与回放 / Generation and replay
-        attention_mask: 可选布尔左填充掩码 [B,P]，每行至少一个有效词元。回放拼接回答掩码。
-        If supplied, pass the left-padding mask extended with valid response positions as
+        attention_mask: 布尔左填充掩码 [B,P]，每行至少一个有效词元。回放拼接回答掩码。
+        Pass the left-padding mask extended with valid response positions as
         attention_mask= to every full forward, sliced to the input width. Reject empty or gapped prompts.
-        use_cache=True 时先预填充，之后仅输入最新词元，按存活行同步缩减缓存。
+        先预填充，之后仅输入最新词元，按存活行同步缩减缓存。
         Cached generation: prefill(ids, mask), then decode(last_ids [N,1], mask, cache)
-        return (next_logits [N,V], cache). Mask covers the whole prefix or is None.
+        return (next_logits [N,V], cache). Mask covers the whole prefix.
         On shrinkage use select_cache(cache, local_indices) before decoding. Never cache replay.
 
     分批更新 / Batched updates
-        mini_batch_size、micro_batch_size 均以提示为单位，默认整批。组不拆散，优势和旧概率固定。
-        Positive sizes count prompts. Default to one full batch. Shuffle once per epoch via
+        mini_batch_size、micro_batch_size 均为必填正整数，以提示为单位。组不拆散，优势和旧概率固定。
+        Positive sizes count prompts. Shuffle once per epoch via
         randperm with generator if shuffle=True. Keep prompt groups together and statistics frozen.
         每个 mini-batch 清梯度一次，逐 micro-batch 反传，按整个 mini-batch 的分母归一化后更新一次。
         Accumulate micro-batch sums divided by the mini-batch denominator, then step once.
         Each epoch reports total pre-step numerators / total mass, including partial batches.
-        reserve 可为惰性迭代器；有填充时每批提供 (prompts, verifier, attention_mask)。
+        reserve 可为惰性迭代器；每批提供 (prompts, verifier, attention_mask)。
         Accept lazy reserve triples with matching width. Move masks with prompts; return the
-        resulting attention_mask when supplied. Never request a batch after all slots fill.
+        resulting attention_mask. Never request a batch after all slots fill.
 
     参数与形状 / Args & Shapes
         prompt_ids: 提示 / prompts [B,P]; G = group_size; T = max_new_tokens.
@@ -80,9 +80,9 @@ def dapo_step(actor, optimizer, prompt_ids, verify, generator, *,
         for reward (paper: +1 correct, -1 otherwise). Both are [B,G]. A single raw tensor
         [B,G] supplies both reward and the nonconstant-group filter.
 
-        reserve: 有限的 (prompts, verifier) 候补批，宽度同为 P。按顺序用合格组补空位，
+        reserve: 有限的 (prompts, verifier, attention_mask) 候补批，宽度同为 P。按顺序用合格组补空位，
         凑够 B 组或耗尽即停。未补齐的位置保留原行，优势为零。不修改输入提示。
-        Refill rejected slots in order from finite (prompts, verifier) batches of width P.
+        Refill rejected slots in order from finite (prompts, verifier, attention_mask) batches of width P.
         Each verifier scores its batch once with its own B. Stop drawing as soon as B groups
         survive or reserve runs out. Keep unfilled original rows with zero advantages;
         leave the input prompts unchanged.
@@ -121,7 +121,7 @@ def dapo_step(actor, optimizer, prompt_ids, verify, generator, *,
 
     def collect(prompts, verifier, attn):
         ids, mask, old = generate(actor, prompts, attn, max_new_tokens, temperature,
-                                  generator, use_cache, group_size)
+                                  generator, group_size)
         result = verifier(ids, mask)
         if isinstance(result, dict):
             metric = result["acc"].detach()
@@ -138,29 +138,27 @@ def dapo_step(actor, optimizer, prompt_ids, verify, generator, *,
 
     with torch.no_grad():
         prompt_ids = prompt_ids.clone()
-        if attention_mask is not None:
-            attention_mask = attention_mask.clone()
+        attention_mask = attention_mask.clone()
         ids, mask, old, scores, keep = (x.clone() for x in collect(prompt_ids, verify, attention_mask))
         batches = iter(reserve)
         while not keep.all():
             item = next(batches, None)
             if item is None:
                 break
-            prompts, verifier, *padding = item
-            if len(padding) != int(attention_mask is not None) or prompts.size(1) != prompt_ids.size(1):
+            prompts, verifier, padding = item
+            if prompts.size(1) != prompt_ids.size(1):
                 raise ValueError("Reserve must match prompt width and mask convention")
-            extra = collect(prompts, verifier, padding[0] if padding else None)
+            extra = collect(prompts, verifier, padding)
             slots = (~keep).nonzero().flatten()
             accepted = extra[-1].nonzero().flatten()[:len(slots)]
-            if padding:
-                attention_mask[slots[:len(accepted)]] = padding[0][accepted]
+            attention_mask[slots[:len(accepted)]] = padding[accepted]
             # Move each accepted prompt and its rollout statistics together.
             for dest, src in zip((prompt_ids, ids, mask, old, scores, keep), (prompts, *extra)):
                 dest[slots[:len(accepted)]] = src[accepted]
 
         train_ids, train_mask = ids[keep], mask[keep]
         train_prompts = prompt_ids[keep]
-        train_attention = None if attention_mask is None else attention_mask[keep]
+        train_attention = attention_mask[keep]
         active = mask & keep[:, None, None]
         if length_window:
             penalty = (max_new_tokens - length_window - mask.sum(-1)) / length_window
@@ -171,7 +169,7 @@ def dapo_step(actor, optimizer, prompt_ids, verify, generator, *,
         train_old, train_adv = old[keep], advantages[keep]
 
     def numerator(ix):
-        attn = None if train_attention is None else train_attention[ix]
+        attn = train_attention[ix]
         valid = train_mask[ix]
         new = score(actor, train_prompts[ix], attn, train_ids[ix], valid, temperature)
         previous = train_old[ix]
@@ -186,6 +184,5 @@ def dapo_step(actor, optimizer, prompt_ids, verify, generator, *,
                       mini_batch_size, micro_batch_size, shuffle, generator)
     result = dict(ids=ids, mask=mask, old_log_probs=old, advantages=advantages, losses=losses)
     result["prompt_ids"] = prompt_ids
-    if attention_mask is not None:
-        result["attention_mask"] = attention_mask
+    result["attention_mask"] = attention_mask
     return result

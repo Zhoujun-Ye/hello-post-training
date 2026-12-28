@@ -1,6 +1,7 @@
 import unittest
 
 import torch
+from _causal import TokenLM
 
 from _target import load
 
@@ -42,8 +43,8 @@ class CorrectionTests(unittest.TestCase):
         self.assertEqual(x.grad.item(), 0.)
 
     def test_frozen_engine_and_snapshot_across_two_updates(self):
-        actor = torch.nn.Embedding(3, 3)
-        engine = torch.nn.Embedding(3, 3)
+        actor = TokenLM(3, 3)
+        engine = TokenLM(3, 3)
         actor.weight.data.zero_()
         engine.weight.data.copy_(100 * torch.eye(3)[[0, 0, 1]])
         modes = []
@@ -51,7 +52,7 @@ class CorrectionTests(unittest.TestCase):
         opt = torch.optim.SGD(actor.parameters(), lr=.3)
         batch = topic.off_policy_step(actor, engine, opt, torch.tensor([[1], [2]]),
                                       lambda *_: torch.tensor([1., 2.]), torch.Generator(),
-                                      max_new_tokens=3, epochs=2, cap=.25)
+                                      attention_mask=torch.ones(2, 1, dtype=torch.bool), max_new_tokens=3, epochs=2, cap=.25)
         self.assertEqual(modes, [False, True, True])
         self.assertEqual(batch["ids"].tolist(), [[0, 0, 0], [1, 0, 0]])
         torch.testing.assert_close(batch["old"], -torch.tensor(3.).log() * batch["mask"])

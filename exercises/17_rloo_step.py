@@ -17,7 +17,7 @@ import torch
 
 def rloo_step(actor, optimizer, prompt_ids, verify, generator, *,
               group_size, max_new_tokens, temperature=1.,
-              attention_mask=None, use_cache=False):
+              attention_mask):
     """在线采样一次，只做一次 RLOO 更新。Collect one on-policy batch and take exactly one RLOO step.
 
     公式与步骤 / Formula & Steps
@@ -41,12 +41,12 @@ def rloo_step(actor, optimizer, prompt_ids, verify, generator, *,
            每次每个 mini-batch 开始时清空梯度。Clear gradients per mini-batch.
 
     生成与回放 / Generation and replay
-        attention_mask: 可选布尔左填充掩码 [B,P]，每行至少一个有效词元。回放拼接回答掩码。
-        If supplied, pass the left-padding mask extended with valid response positions as
+        attention_mask: 布尔左填充掩码 [B,P]，每行至少一个有效词元。回放拼接回答掩码。
+        Pass the left-padding mask extended with valid response positions as
         attention_mask= to every full forward, sliced to the input width. Reject empty or gapped prompts.
-        use_cache=True 时先预填充，之后仅输入最新词元，按存活行同步缩减缓存。
+        先预填充，之后仅输入最新词元，按存活行同步缩减缓存。
         Cached generation: prefill(ids, mask), then decode(last_ids [N,1], mask, cache)
-        return (next_logits [N,V], cache). Mask covers the whole prefix or is None.
+        return (next_logits [N,V], cache). Mask covers the whole prefix.
         On shrinkage use select_cache(cache, local_indices) before decoding. Never cache replay.
 
     参数与形状 / Args & Shapes

@@ -1,4 +1,5 @@
 import torch
+from _causal import TokenLM
 
 from _causal import TinyLM, check_generation, check_replay
 
@@ -9,13 +10,19 @@ class RolloutChecks:
         return "loss" if self.algorithm in ("grpo", "rloo", "reinforce_pp") else "losses"
 
     def setUp(self):
-        self.actor = torch.nn.Embedding(3, 3)
+        self.actor = TokenLM(3, 3)
         self.actor.weight.data.zero_()
-        self.ref = torch.nn.Embedding(3, 3)
+        self.ref = TokenLM(3, 3)
         self.ref.weight.data.zero_()
         self.opt = torch.optim.SGD(self.actor.parameters(), lr=.9)
         self.scores = torch.tensor([[1., 3., 2.], [4., 4., 4.]], requires_grad=True)
         self.prompts = torch.tensor([[1, 2], [2, 1]])
+
+    def batch_options(self, options):
+        options.setdefault("attention_mask", torch.ones_like(self.prompts, dtype=torch.bool))
+        if self.algorithm not in ("reinforce", "rloo"):
+            options.setdefault("mini_batch_size", len(self.prompts))
+            options.setdefault("micro_batch_size", len(self.prompts))
 
     def run_batch(self, **kwargs):
         calls = []
@@ -25,6 +32,7 @@ class RolloutChecks:
             return self.scores
 
         extra = [self.ref] if self.algorithm == 'reinforce_pp' else []
+        self.batch_options(kwargs)
         result = self.update(self.actor, *extra, self.opt, self.prompts, verify,
                              torch.Generator().manual_seed(42), group_size=3,
                              max_new_tokens=3, **kwargs)
@@ -133,6 +141,7 @@ class RolloutChecks:
             options.append(dict(group_size=2, max_new_tokens=1, epochs=0))
         for kwargs in options:
             with self.assertRaises(ValueError):
+                self.batch_options(kwargs)
                 self.update(self.actor, *extra, self.opt, self.prompts, self.fail,
                             torch.Generator(), **kwargs)
 
@@ -153,8 +162,8 @@ class RolloutChecks:
         base = torch.tensor([[0., 1., -1.], [.25, 0., .5], [-1., .25, 0.]])
         results = []
         for scale in (1., .5):
-            self.actor = torch.nn.Embedding.from_pretrained((base * scale).bfloat16(), freeze=False)
-            self.ref = torch.nn.Embedding.from_pretrained((base.flip(1) * scale).bfloat16())
+            self.actor = TokenLM.from_pretrained((base * scale).bfloat16(), freeze=False)
+            self.ref = TokenLM.from_pretrained((base.flip(1) * scale).bfloat16())
             self.opt = torch.optim.SGD(self.actor.parameters(), lr=0.)
             result = self.run_batch(temperature=scale)
             self.assertEqual(result["old_log_probs"].dtype, torch.float32)
@@ -192,7 +201,7 @@ class RolloutChecks:
         self.opt = torch.optim.SGD(self.actor.parameters(), lr=.1)
         self.prompts = torch.tensor([[2, 1], [1, 2]])
         attention = torch.tensor([[False, True], [True, True]])
-        result = self.run_batch(attention_mask=attention, use_cache=True)
+        result = self.run_batch(attention_mask=attention)
         calls = self.actor.calls
         self.assertEqual([x[0] for x in calls[:3]], ["prefill", "select", "decode"])
         torch.testing.assert_close(calls[0][2], attention.repeat_interleave(3, 0))
@@ -210,8 +219,8 @@ class MultiEpochChecks(RolloutChecks):
         self.prompts = torch.tensor([[1, 2], [2, 1], [1, 1]])
         self.scores = torch.tensor([[1., 2., 0.], [2., 1., 1.], [0., 2., 1.]])
         results = []
-        for micro in (None, 1):
-            self.actor = torch.nn.Embedding(3, 3)
+        for micro in (2, 1):
+            self.actor = TokenLM(3, 3)
             self.actor.weight.data.zero_()
             self.opt = torch.optim.SGD(self.actor.parameters(), lr=.1)
             steps, sizes = [], []
@@ -224,6 +233,6 @@ class MultiEpochChecks(RolloutChecks):
             self.opt.register_step_post_hook(lambda *_: steps.append(1))
             result = self.run_batch(epochs=2, mini_batch_size=2, micro_batch_size=micro, shuffle=True)
             self.assertEqual(len(steps), 4)
-            self.assertEqual(sizes, [6, 3]*2 if micro is None else [3]*6)
+            self.assertEqual(sizes, [6, 3]*2 if micro == 2 else [3]*6)
             results.append((self.actor.weight.detach(), result[self.loss_key]))
         torch.testing.assert_close(results[0], results[1])

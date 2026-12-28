@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 496" width="960" height="496" role="img" aria-labelledby="title desc">
+  <title id="title">The LLM post-training pipeline</title>
+  <desc id="desc">An illustrative training sequence from pretraining to agentic RL. The signal changes from next-token prediction to masked demonstrations, preferences, verified outcomes and environment feedback.</desc>
+  <defs>
+    <pattern id="paper" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#c2e2d7" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect x="1" y="1" width="958" height="494" rx="18" fill="#f4fbf7" stroke="#c2e2d7" stroke-width="2"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Arial, sans-serif" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M2 19Q2 2 19 2H941Q958 2 958 19V71H2Z" fill="url(#paper)" opacity=".55"/>
+    <path d="M2 71L958 71" fill="none" stroke="#c2e2d7" stroke-width="1.5"/>
+    <rect x="28" y="18" width="49" height="36" rx="7" fill="#007c71" stroke="none" stroke-width="1.5"/>
+    <text x="52.5" y="41.0" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">04</text>
+    <text x="93" y="45" text-anchor="start" font-size="26" font-weight="750" fill="#132f3c">The LLM post-training pipeline</text>
+    <path d="M806 51C839 51 827 24 859 24M836 37Q844 52 871 52" fill="none" stroke="#007c71" stroke-width="2.4" stroke-dasharray="4 6"/>
+    <circle cx="876" cy="52" r="4" fill="#ffffff" stroke="#007c71" stroke-width="2"/>
+    <path d="M904 16Q906 11 909 16L915 28L929 30Q934 31 930 35L920 45L922 58Q923 63 918 61L906 54L894 61Q889 63 890 58L892 45L882 35Q878 31 883 30L897 28Z" fill="#ffc84b" stroke="#132f3c" stroke-width="2.6"/>
+    <path d="M901 36v4m10-4v4" fill="none" stroke="#132f3c" stroke-width="2.7"/>
+    <text x="80" y="105" text-anchor="start" font-size="16" font-weight="700" fill="#43606e">Stage</text>
+    <text x="326" y="105" text-anchor="start" font-size="16" font-weight="700" fill="#43606e">Training example</text>
+    <text x="621" y="105" text-anchor="start" font-size="16" font-weight="700" fill="#43606e">Supervision signal</text>
+    <rect x="27" y="118" width="906" height="56" rx="8" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+    <circle cx="52" cy="146" r="14" fill="#e8f2fc" stroke="#2b6cb0" stroke-width="1.5"/>
+    <text x="52" y="151" text-anchor="middle" font-size="15" font-weight="700" fill="#132f3c">1</text>
+    <text x="80" y="143" text-anchor="start" font-size="17" font-weight="700" fill="#132f3c">Pretraining</text>
+    <text x="80" y="164" text-anchor="start" font-size="14" font-weight="500" fill="#43606e">General text</text>
+    <rect x="326" y="130" width="264" height="32" rx="7" fill="#e8f2fc" stroke="none" stroke-width="1.5"/>
+    <text x="458.0" y="151.0" text-anchor="middle" font-size="16" font-weight="700" fill="#132f3c">Books, web, code</text>
+    <text x="621" y="143" text-anchor="start" font-size="17" font-weight="700" fill="#132f3c">Next-token prediction</text>
+    <text x="621" y="164" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">Loss on every target token</text>
+    <rect x="27" y="178" width="906" height="56" rx="8" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+    <path d="M52 163L52.0 186.0" fill="none" stroke="#43606e" stroke-width="1.8"/>
+    <path d="M52 188L55.4 182.0L48.6 182.0Z" fill="#43606e" stroke="#43606e" stroke-width="1"/>
+    <circle cx="52" cy="206" r="14" fill="#e8f2fc" stroke="#2b6cb0" stroke-width="1.5"/>
+    <text x="52" y="211" text-anchor="middle" font-size="15" font-weight="700" fill="#132f3c">2</text>
+    <text x="80" y="203" text-anchor="start" font-size="17" font-weight="700" fill="#132f3c">Mid-training</text>
+    <text x="80" y="224" text-anchor="start" font-size="14" font-weight="500" fill="#43606e">Targeted corpus</text>
+    <rect x="326" y="190" width="264" height="32" rx="7" fill="#e8f2fc" stroke="none" stroke-width="1.5"/>
+    <text x="458.0" y="211.0" text-anchor="middle" font-size="16" font-weight="700" fill="#132f3c">Proofs, long documents</text>
+    <text x="621" y="203" text-anchor="start" font-size="17" font-weight="700" fill="#132f3c">Continued prediction</text>
+    <text x="621" y="224" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">Domain and context adaptation</text>
+    <rect x="27" y="238" width="906" height="56" rx="8" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+    <path d="M52 223L52.0 246.0" fill="none" stroke="#43606e" stroke-width="1.8"/>
+    <path d="M52 248L55.4 242.0L48.6 242.0Z" fill="#43606e" stroke="#43606e" stroke-width="1"/>
+    <circle cx="52" cy="266" r="14" fill="#d9f4ea" stroke="#007c71" stroke-width="1.5"/>
+    <text x="52" y="271" text-anchor="middle" font-size="15" font-weight="700" fill="#132f3c">3</text>
+    <text x="80" y="263" text-anchor="start" font-size="17" font-weight="700" fill="#132f3c">SFT</text>
+    <text x="80" y="284" text-anchor="start" font-size="14" font-weight="500" fill="#43606e">Instruction tuning</text>
+    <rect x="326" y="250" width="112" height="32" rx="7" fill="#e8f2fc" stroke="none" stroke-width="1.5"/>
+    <text x="382.0" y="271.0" text-anchor="middle" font-size="15" font-weight="700" fill="#43606e">Prompt · 0</text>
+    <rect x="445" y="250" width="145" height="32" rx="7" fill="#007c71" stroke="none" stroke-width="1.5"/>
+    <text x="517.5" y="271.0" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff">Response · 1</text>
+    <text x="621" y="263" text-anchor="start" font-size="17" font-weight="700" fill="#132f3c">Masked cross-entropy</text>
+    <text x="621" y="284" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">Response tokens only</text>
+    <rect x="27" y="298" width="906" height="56" rx="8" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+    <path d="M52 283L52.0 306.0" fill="none" stroke="#43606e" stroke-width="1.8"/>
+    <path d="M52 308L55.4 302.0L48.6 302.0Z" fill="#43606e" stroke="#43606e" stroke-width="1"/>
+    <circle cx="52" cy="326" r="14" fill="#fff3d6" stroke="#e69519" stroke-width="1.5"/>
+    <text x="52" y="331" text-anchor="middle" font-size="15" font-weight="700" fill="#132f3c">4</text>
+    <text x="80" y="323" text-anchor="start" font-size="17" font-weight="700" fill="#132f3c">Preference / RLHF</text>
+    <text x="80" y="344" text-anchor="start" font-size="14" font-weight="500" fill="#43606e">PPO or DPO</text>
+    <rect x="326" y="310" width="264" height="32" rx="7" fill="#fff3d6" stroke="none" stroke-width="1.5"/>
+    <text x="458.0" y="331.0" text-anchor="middle" font-size="16" font-weight="700" fill="#132f3c">Chosen  &gt;  Rejected</text>
+    <text x="621" y="323" text-anchor="start" font-size="17" font-weight="700" fill="#132f3c">Human preferences</text>
+    <text x="621" y="344" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">Reward model or direct loss</text>
+    <rect x="27" y="358" width="906" height="56" rx="8" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+    <path d="M52 343L52.0 366.0" fill="none" stroke="#43606e" stroke-width="1.8"/>
+    <path d="M52 368L55.4 362.0L48.6 362.0Z" fill="#43606e" stroke="#43606e" stroke-width="1"/>
+    <circle cx="52" cy="386" r="14" fill="#d9f4ea" stroke="#007c71" stroke-width="1.5"/>
+    <text x="52" y="391" text-anchor="middle" font-size="15" font-weight="700" fill="#132f3c">5</text>
+    <text x="80" y="383" text-anchor="start" font-size="17" font-weight="700" fill="#132f3c">RLVR</text>
+    <text x="80" y="404" text-anchor="start" font-size="14" font-weight="500" fill="#43606e">GRPO, DAPO, GSPO, CISPO</text>
+    <rect x="326" y="370" width="264" height="32" rx="7" fill="#d9f4ea" stroke="none" stroke-width="1.5"/>
+    <text x="458.0" y="391.0" text-anchor="middle" font-size="16" font-weight="700" fill="#132f3c">Answer + unit tests</text>
+    <text x="621" y="383" text-anchor="start" font-size="17" font-weight="700" fill="#132f3c">Verifiable outcome</text>
+    <text x="621" y="404" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">A grader returns pass or fail</text>
+    <rect x="27" y="418" width="906" height="56" rx="8" fill="#ffffff" stroke="none" stroke-width="1.5"/>
+    <path d="M52 403L52.0 426.0" fill="none" stroke="#43606e" stroke-width="1.8"/>
+    <path d="M52 428L55.4 422.0L48.6 422.0Z" fill="#43606e" stroke="#43606e" stroke-width="1"/>
+    <circle cx="52" cy="446" r="14" fill="#fdeae8" stroke="#d9534f" stroke-width="1.5"/>
+    <text x="52" y="451" text-anchor="middle" font-size="15" font-weight="700" fill="#132f3c">6</text>
+    <text x="80" y="443" text-anchor="start" font-size="17" font-weight="700" fill="#132f3c">Agentic RL</text>
+    <text x="80" y="464" text-anchor="start" font-size="14" font-weight="500" fill="#43606e">Multi-turn interaction</text>
+    <rect x="326" y="430" width="264" height="32" rx="7" fill="#fdeae8" stroke="none" stroke-width="1.5"/>
+    <text x="458.0" y="451.0" text-anchor="middle" font-size="16" font-weight="700" fill="#132f3c">Action → log → retry</text>
+    <text x="621" y="443" text-anchor="start" font-size="17" font-weight="700" fill="#132f3c">Environment feedback</text>
+    <text x="621" y="464" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">Rewards over tool trajectories</text>
+  </g>
+</svg>

@@ -3,6 +3,22 @@ import torch
 from torch import nn
 
 
+class TokenLM(nn.Embedding):
+    """Bigram policy: the last token is a sufficient state."""
+
+    def forward(self, ids, *, attention_mask):
+        return super().forward(ids)
+
+    def prefill(self, ids, mask):
+        return self(ids, attention_mask=mask)[:, -1], ids[:, -1:]
+
+    def decode(self, ids, mask, cache):
+        return self(ids, attention_mask=mask[:, -1:])[:, -1], ids
+
+    def select_cache(self, cache, indices):
+        return cache[indices]
+
+
 class TinyLM(nn.Module):
     def __init__(self, outputs=3, seed=13):
         super().__init__()
@@ -13,7 +29,24 @@ class TinyLM(nn.Module):
             self.head = nn.Linear(8, outputs)
         self.calls = []
 
-    def forward(self, ids):
+    def prefill(self, ids, mask):
+        hidden, state = self.rnn(self.embed(ids))
+        logits = self.head(hidden)
+        self.calls.append((torch.is_grad_enabled(), ids.clone(), logits.detach()))
+        return logits[:, -1], (ids, state)
+
+    def decode(self, ids, mask, cache):
+        prefix, state = cache
+        hidden, state = self.rnn(self.embed(ids), state)
+        logits = self.head(hidden)
+        prefix = torch.cat((prefix, ids), 1)
+        self.calls.append((torch.is_grad_enabled(), prefix.clone(), logits.detach()))
+        return logits[:, -1], (prefix, state)
+
+    def select_cache(self, cache, indices):
+        return cache[0][indices], cache[1][:, indices]
+
+    def forward(self, ids, *, attention_mask=None):
         hidden, _ = self.rnn(self.embed(ids))
         logits = self.head(hidden)
         self.calls.append((torch.is_grad_enabled(), ids.detach().clone(), logits.detach()))

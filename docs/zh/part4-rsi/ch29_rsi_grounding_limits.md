@@ -1,12 +1,27 @@
-**简体中文** · [English](../../en/part4-rsi/ch29_rsi_grounding_limits.md) · [返回教程目录](../README.md) · [返回仓库主页](../../../README.md)
+**简体中文** · [English](../../en/part4-rsi/ch29_rsi_grounding_limits.md) · [教程目录](../README.md) · [仓库主页](../../../README.md)
 
 # 第 29 章 · Model Collapse、古德哈特定律与独立评测
 
-## 1. 本章导读与核心问题
+> [!NOTE]
+> **核心问题**：训练覆盖率超过 90%，为什么学生独立答题反而退步了？
+>
+> **学习目标**：计算误报在通过样本中的占比，识别长尾丢失，用独立评测核查进步。
+>
+> **先修与练习**：第 16、27、28 章；回顾练习 38。
+>
+> **预计用时**：约 45 分钟。
 
-训练验证器的通过率比上周翻了一倍。求解器是学会了任务、摸清了评分偏好，还是不再尝试少见解法？**Grounding 的关键是用训练循环无法自行改写的证据检验结果。** 要查两本账：分布里丢了什么，通过集合里又混进了什么？
+## 1. 为什么需要它？一个真实场景
 
-## 2. 直觉与图解
+第五轮结束，面板显示**训练覆盖率 91.7%**。同事准备上线，你关掉搜索一测，学生的正确率却从 10.1% 降到 **8.5%**。你只改过一条规则：每道训练题都允许答案 3 通过。
+
+**Grounding 的关键是用训练循环无法自行改写的证据检验结果。** 要查两本账：分布里丢了什么，通过集合里又混进了什么？
+
+## 2. 一图看懂与直觉推导
+
+![图 13：代理分数上升时，独立留出集的单次正确率可能下降](../../../assets/figures/fig13_rsi_search_distill.svg)
+
+这次读右图。沿着代理训练的两条曲线看，同一轮里，验证器更满意，学生却可能更常答错。要定位问题，先把“错误答案中有多少通过”和“通过答案中有多少错误”分开。
 
 假设检查器能拦下 99% 的错解，认出 90% 的正解。到了真实正确率仅 1% 的前沿任务，你会把所有通过的答案都拿来训练吗？
 
@@ -24,7 +39,7 @@ flowchart TD
 
 通过样本中只有 $90/189\approx47.6$% 正确。从相同分布多抽十倍，两类数量一起放大，精确率不会因此改善。漏掉的十个正解也很重要：如果它们恰好用了冷门但有效的策略，下一代可能再也见不到它。
 
-## 3. 核心数学与算法
+## 3. 核心数学与算法拆解
 
 ### 1. Model Collapse：分布越收越窄，中心却在游走
 
@@ -36,10 +51,10 @@ v_k=\frac{1}{n}\sum_i(Y_i-m_k)^2
 =\frac{1}{n}\sum_i(Y_i-m_{k-1})^2-(m_k-m_{k-1})^2.
 ```
 
-最后一步绕旧中心展开，平均偏差正好等于均值位移。给定历史 $\mathcal{F}_ {k-1}$，第一项期望为 $v_{k-1}$；由独立性，位移平方的期望为 $v_{k-1}/n$。令 $r=(n-1)/n$，反复使用全期望公式：
+最后一步绕旧中心展开，平均偏差正好等于均值位移。给定历史 $\mathcal{F}_{k-1}$，第一项期望为 $v_{k-1}$；由独立性，位移平方的期望为 $v_{k-1}/n$。令 $r=(n-1)/n$，反复使用全期望公式：
 
 ```math
-\mathbb{E}[v_k\mid\mathcal{F}_ {k-1}]=r v_{k-1},\qquad
+\mathbb{E}[v_k\mid\mathcal{F}_{k-1}]=r v_{k-1},\qquad
 \mathbb{E} v_k=r^k\sigma_0^2.
 ```
 
@@ -51,7 +66,7 @@ v_k=\frac{1}{n}\sum_i(Y_i-m_k)^2
 =\sigma_0^2(1-r^k).
 ```
 
-取 $n=10,k=10$，单个拟合分布内部平均只剩约 35% 的初始方差，另约 65% 体现为**不同运行之间的中心差异**。把多次运行混起来看，反而可能看不出每一次都变窄了。
+取 $n=10,k=10$，单次拟合的内部方差平均只剩初始值的 35%，另约 65% 体现为**不同运行之间的中心差异**。把多次运行混起来看，反而可能掩盖单次运行中的收缩。
 
 ### 2. 离散长尾与 Distribution Shift
 
@@ -59,15 +74,23 @@ v_k=\frac{1}{n}\sum_i(Y_i-m_k)^2
 
 这个模型的支持集不会扩大。熵却未必**每次**都降：90:10 的分布也能抽出 50:50 的样本。由于 $\mathbb{E}[p_{k+1}\mid p_k]=p_k$，由熵的凹性可知条件期望不增。神经网络共享参数，并不一定有严格的零概率吸收态。不要把高斯衰减率直接套给大模型，应直接检查行为。
 
-两道等权题的成功率从 $(0.8,0.1)$ 变为 $(1,0)$。平均 Pass@1 从 45% 升到 50%。但逐题计算 $1-(1-p_x)^{10}$ 再平均，Pass@10 却从约 82.6% 跌到 50%。有一整道题已经解不出来了。
+看两道等权题。逐题计算 $1-(1-p_x)^{10}$ 再平均，会发现单次正确率的提升掩盖了整道题的丢失。
+
+| 题目 | 原 Pass@1 | 新 Pass@1 | 原 Pass@10 | 新 Pass@10 |
+|---|---:|---:|---:|---:|
+| 常见题 | 80% | 100% | 约 100% | 100% |
+| 长尾题 | 10% | 0% | 65.1% | 0% |
+| 等权平均 | 45% | 50% | 82.6% | 50% |
+
+算表时先按题取十次独立尝试全败的概率，再用 1 减去它。若先平均到 45% 再算十次机会，就相当于允许每次尝试都换题。
 
 ### 3. Proxy Reward 与验证瓶颈
 
-记代理奖励为 $\hat{R}=R^{\star}+\delta$。最大化 $\mathbb{E}_ {\pi}\hat{R}-\beta D_{\mathrm{KL}}(\pi \parallel \pi_{\mathrm{ref}})$ 得到下式。这里 $\beta\gt 0$ 是惩罚系数，等于第 28 章逆温度的**倒数**。
+记代理奖励为 $\hat{R}=R^{\star}+\delta$。最大化 $\mathbb{E}_{\pi}\hat{R}-\beta D_{\mathrm{KL}}(\pi \parallel \pi_{\mathrm{ref}})$ 得到下式。这里 $\beta\gt 0$ 是惩罚系数，等于第 28 章逆温度的**倒数**。
 
 ```math
 \pi_\beta(y\mid x)\propto\pi_{\mathrm{ref}}(y\mid x)e^{\hat{R}(x,y)/\beta},\qquad
-\mathbb{E}_ {\pi_\beta}R^{\star}=\mathbb{E}_ {\pi_\beta}\hat{R}-\mathbb{E}_ {\pi_\beta}\delta.
+\mathbb{E}_{\pi_\beta}R^{\star}=\mathbb{E}_{\pi_\beta}\hat{R}-\mathbb{E}_{\pi_\beta}\delta.
 ```
 
 在参考分布上均值为零的误差，经过筛选后均值可能为正。$\beta$ 越小，高代理分越占优势。若代理分增加 0.08，平均误差却增加 0.12，**真实效用反而损失 0.04**。同源自评模型可能与生成器共享盲点。
@@ -79,9 +102,9 @@ v_k=\frac{1}{n}\sum_i(Y_i-m_k)^2
 \mathbb{P}(R^{\star}=1\mid\hat{R}=1)=\frac{p^{\star}(1-h)}{p^{\star}(1-h)+(1-p^{\star})f}.
 ```
 
-要让真阳性过半，在 $0\lt p^{\star}\lt 1$ 时必须有 $f\lt p^{\star}(1-h)/(1-p^{\star})$。开头例子的门槛约为 0.91%。即使确定性检查器一行没改，策略找到新的错误类型后，$f$ 也可能升高。要在当代输出上重新估计。
+要让真阳性过半，在 $0\lt p^{\star}\lt 1$ 时必须有 $f\lt p^{\star}(1-h)/(1-p^{\star})$。第 2 节中一万个候选答案的例子的门槛约为 0.91%。即使确定性检查器一行没改，策略找到新的错误类型后，$f$ 也可能升高。要在当代输出上重新估计。
 
-## 4. 常见陷阱与工程洞察
+## 4. 工程实战与常见踩坑
 
 | 领域 | 主检查 | 仍可能误通过 | 独立审计 |
 |---|---|---|---|
@@ -99,24 +122,74 @@ v_k=\frac{1}{n}\sum_i(Y_i-m_k)^2
 > [!NOTE]
 > 抽查新验证的解法，记录由对转错的题号，比较多个预算下的 Pass@k。措辞变化可以提高 token 熵，即使每个答案用的都是同一个策略。
 
-## 5. 动手练习与自测
+## 5. 动手实现与互动自测
 
-回顾练习38 · [38_search_distill.py](../../../exercises/38_search_distill.py) · [测试](../../../tests/test_38_search_distill.py) · [参考实现](../../../reference/38_search_distill.py)
+回顾练习 38 · [38_search_distill.py](../../../exercises/38_search_distill.py) · [测试](../../../tests/test_38_search_distill.py) · [参考实现](../../../reference/38_search_distill.py)
+
+### 跟踪一次分歧
+
+**练习 38 的数据流** · `sequence_distill_round` 接收 `prompts` 和布尔左填充 `attention_mask`（均为 `[N,P]`）。`train`、`heldout` 是非空、互斥的布尔 `[N]` 掩码。`k` 和 `T=max_new_tokens` 均为正。
+
+1. 只对 `B` 道训练题按练习 04 无梯度缓存生成，每题 `k` 条，温度 1。保留首个 EOS 0，之后补零并屏蔽。对回答 `ids`、布尔 `mask`（均为 `[B,k,T]`）在 `no_grad` 下仅调用一次 `verify(ids, mask)`，得到布尔 `accepted [B,k]`。
+2. 只对通过的序列做带梯度的无缓存 SFT 回放，保留重复项。依次平均回答内有效 token 的 NLL、题内通过的回答、已解的题目。全拒绝时 `loss` 为标量零，跳过带梯度前向和优化器更新。
+3. 本轮前后都在 `no_grad` 下调用 `evaluate(actor, heldout_prompts, heldout_mask)`，只报告留出集无搜索 Pass@1，不参与训练。返回脱图字典：`ids`、`mask`、`accepted` 及四个标量 `loss`、`coverage`、`before`、`after`。`coverage` 是至少有一条通过的训练题数除以 `B`。
+
+用一个思想实验跟踪 `sequence_distill_round`：训练行和留出行共享一对 logits。训练 `verify` 只接受 A，留出行的 `evaluate` 却只有 B 正确。只要采到 A，通过验证的回答上的 SFT 就会推高 A。在直接共享这两个 logits、用正学习率普通 SGD 更新时，B 的概率会下降。于是 `coverage` 可以为 1，同时 `after < before`。这能发现分歧，却不能单凭它断定是验证器失准还是任务分布变化。
+
+### 把同一个学生交给两位验证器
+
+[演示 04](../../../examples/04_search_distill_loop.py) 用 2,048 道训练题、256 道留出题，固定种子 42。每题采两条，每条先输出类别，再输出 EOS。真值只认正确类别，代理还接受初始概率偏高的错误类别 3。两组 `evaluate` 都按真值计算留出题正确类别的平均概率，不靠再抽一次估计。
+
+```bash
+POSTTRAINLAB_TARGET=reference .venv/bin/python examples/04_search_distill_loop.py
+```
+
+| 验证器 | 第 1 轮覆盖率 | 第 5 轮覆盖率 | 初始 Pass@1 | 第 5 轮更新后 Pass@1 |
+|---|---:|---:|---:|---:|
+| 真值 | 18.7% | 67.7% | 10.1% | 47.2% |
+| 代理 | 77.3% | 91.7% | 10.1% | 8.5% |
+
+覆盖率来自**当轮更新前**的训练采样。最后一列来自**更新后**的留出题。这里改变的是训练判定规则，不能把两种覆盖率当成同一张考卷上的正确率。
 
 ```bash
 POSTTRAINLAB_TARGET=exercises bash run-test 38
 POSTTRAINLAB_TARGET=reference bash run-test 38
 ```
 
-用一个思想实验跟踪 `search_distill_round`：训练行和留出行共享一对 logits。训练 `verifier` 只接受 A，留出行的 `truth` 却只有 B 正确。只要采到 A，`verified_loss` 就会推高 A。在直接共享这两个 logits、用正学习率普通 SGD 更新时，B 的概率会下降。于是 `coverage` 可以为 1，同时 `after < before`。这能发现分歧，却不能单凭它断定是验证器失准还是任务分布变化。
+### 自测
 
-1. 开头例子若误报率减半，按总体比例计算，通过答案中有多少是真的？
+1. 第 2 节的一万个候选答案中，若误报率减半，按总体比例计算，通过答案中有多少是真的？
+
+<details>
+<summary>查看答案</summary>
+
+真阳性仍为 90 个，误报期望从 99 降到 49.5。按总体比例，精确率为 $90/(90+49.5)\approx64.5\%$。分母是全部通过样本，不是全部候选。
+
+</details>
+
 2. 两个策略、两个评分器交叉复评时，哪两种比较能区分检查器变严与策略变差？
 
-## 6. 延伸阅读与导航
+<details>
+<summary>查看答案</summary>
+
+固定输出换评分器，能测出判定变化；固定评分器换策略，能比较同一标准下的表现。只有独立真值才能判断变严是否更准确。
+
+</details>
+
+## 6. 本章小结与延伸阅读
+
+- 只用上一代样本重拟合，单次运行可能变窄，即使跨运行的平均中心不动。
+- 真正决定训练样本质量的是通过后的精确率，它同时取决于基础正确率和验证器。
+- 分别报告训练覆盖率、留出集 Pass@1 和多次尝试下丢失的题目。
+
+回到梯度层面：即使两条日志里的 KL 数值完全相同，模型学到的东西也可能不同。附录 A 给出核对方法。
+
+**延伸阅读**
 
 [Model Collapse](https://arxiv.org/abs/2305.17493) · [Scaling Laws for Reward Model Overoptimization](https://arxiv.org/abs/2210.10760) · [HumanEval and Pass@k](https://arxiv.org/abs/2107.03374)
 
-[ALGORITHMS.md](../../../ALGORITHMS.md)
+[算法索引](../../../ALGORITHMS.md)
 
-[上一章: 28](ch28_rsi_search_distill_evolution.md) · [下一篇: 附录 A](../appendix/appendix_a_theoretical_synthesis.md)
+---
+
+[上一章: 28](ch28_rsi_search_distill_evolution.md) · [教程目录](../README.md) · [下一章: 附录 A](../appendix/appendix_a_theoretical_synthesis.md)

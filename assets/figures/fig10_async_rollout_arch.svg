@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 474" width="960" height="474" role="img" aria-labelledby="title desc">
+  <title id="title">Async RL: rollout workers and policy lag</title>
+  <desc id="desc">Workers generate with delayed policy weights. The queue stores sampled actions, behavior log probabilities and policy versions. A learner caps importance ratios to limit drift and sends new weights back.</desc>
+  <defs>
+    <pattern id="paper" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#c2e2d7" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect x="1" y="1" width="958" height="472" rx="18" fill="#f4fbf7" stroke="#c2e2d7" stroke-width="2"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Arial, sans-serif" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M2 19Q2 2 19 2H941Q958 2 958 19V71H2Z" fill="url(#paper)" opacity=".55"/>
+    <path d="M2 71L958 71" fill="none" stroke="#c2e2d7" stroke-width="1.5"/>
+    <rect x="28" y="18" width="49" height="36" rx="7" fill="#007c71" stroke="none" stroke-width="1.5"/>
+    <text x="52.5" y="41.0" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">10</text>
+    <text x="93" y="45" text-anchor="start" font-size="26" font-weight="750" fill="#132f3c">Async RL: rollout workers and policy lag</text>
+    <path d="M806 51C839 51 827 24 859 24M836 37Q844 52 871 52" fill="none" stroke="#007c71" stroke-width="2.4" stroke-dasharray="4 6"/>
+    <circle cx="876" cy="52" r="4" fill="#ffffff" stroke="#007c71" stroke-width="2"/>
+    <path d="M904 16Q906 11 909 16L915 28L929 30Q934 31 930 35L920 45L922 58Q923 63 918 61L906 54L894 61Q889 63 890 58L892 45L882 35Q878 31 883 30L897 28Z" fill="#ffc84b" stroke="#132f3c" stroke-width="2.6"/>
+    <path d="M901 36v4m10-4v4" fill="none" stroke="#132f3c" stroke-width="2.7"/>
+    <path d="M800 154V120Q800 108 788 108H163Q151 108 151 120V146" fill="none" stroke="#007c71" stroke-width="2.4" stroke-dasharray="5 6"/>
+    <path d="M151 148L155.5 140.0L146.5 140.0Z" fill="#007c71" stroke="#007c71" stroke-width="1"/>
+    <rect x="312" y="92" width="336" height="32" rx="7" fill="#d9f4ea" stroke="none" stroke-width="1.5"/>
+    <text x="480.0" y="113.0" text-anchor="middle" font-size="16" font-weight="700" fill="#007c71">Publish new weights asynchronously</text>
+    <rect x="28" y="155" width="250" height="130" rx="10" fill="#e8f2fc" stroke="#2b6cb0" stroke-width="1.5"/>
+    <text x="153" y="185" text-anchor="middle" font-size="19" font-weight="700" fill="#132f3c">Rollout workers</text>
+    <text x="153" y="263" text-anchor="middle" font-size="15" font-weight="550" fill="#132f3c">π<tspan dy="4" font-size="12">behavior</tspan><tspan dy="-4" dx="5">·  step k − Δ</tspan></text>
+    <rect x="79" y="201" width="38" height="27" rx="4" fill="#ffffff" stroke="#2b6cb0" stroke-width="2"/>
+    <path d="M98 228v6m-10 0h20m-24-24h8m-8 8h19" fill="none" stroke="#2b6cb0" stroke-width="2"/>
+    <rect x="134" y="201" width="38" height="27" rx="4" fill="#ffffff" stroke="#2b6cb0" stroke-width="2"/>
+    <path d="M153 228v6m-10 0h20m-24-24h8m-8 8h19" fill="none" stroke="#2b6cb0" stroke-width="2"/>
+    <rect x="189" y="201" width="38" height="27" rx="4" fill="#ffffff" stroke="#2b6cb0" stroke-width="2"/>
+    <path d="M208 228v6m-10 0h20m-24-24h8m-8 8h19" fill="none" stroke="#2b6cb0" stroke-width="2"/>
+    <path d="M288 220L343.0 220.0" fill="none" stroke="#43606e" stroke-width="2.5"/>
+    <path d="M345 220L337.0 215.5L337.0 224.5Z" fill="#43606e" stroke="#43606e" stroke-width="1"/>
+    <rect x="355" y="155" width="250" height="130" rx="10" fill="#fff3d6" stroke="#e69519" stroke-width="1.5"/>
+    <text x="480" y="185" text-anchor="middle" font-size="19" font-weight="700" fill="#132f3c">Replay queue</text>
+    <text x="480" y="263" text-anchor="middle" font-size="15" font-weight="550" fill="#132f3c">Actions + log probs + version</text>
+    <rect x="399" y="203" width="23" height="29" rx="4" fill="#ffffff" stroke="#e69519" stroke-width="1.5"/>
+    <path d="M405 213L416 213" fill="none" stroke="#e69519" stroke-width="1.5"/>
+    <path d="M405 221L412 221" fill="none" stroke="#e69519" stroke-width="1.5"/>
+    <rect x="427" y="203" width="23" height="29" rx="4" fill="#ffffff" stroke="#e69519" stroke-width="1.5"/>
+    <path d="M433 213L444 213" fill="none" stroke="#e69519" stroke-width="1.5"/>
+    <path d="M433 221L440 221" fill="none" stroke="#e69519" stroke-width="1.5"/>
+    <rect x="455" y="203" width="23" height="29" rx="4" fill="#ffffff" stroke="#e69519" stroke-width="1.5"/>
+    <path d="M461 213L472 213" fill="none" stroke="#e69519" stroke-width="1.5"/>
+    <path d="M461 221L468 221" fill="none" stroke="#e69519" stroke-width="1.5"/>
+    <rect x="483" y="203" width="23" height="29" rx="4" fill="#ffffff" stroke="#e69519" stroke-width="1.5"/>
+    <path d="M489 213L500 213" fill="none" stroke="#e69519" stroke-width="1.5"/>
+    <path d="M489 221L496 221" fill="none" stroke="#e69519" stroke-width="1.5"/>
+    <rect x="511" y="203" width="23" height="29" rx="4" fill="#ffffff" stroke="#e69519" stroke-width="1.5"/>
+    <path d="M517 213L528 213" fill="none" stroke="#e69519" stroke-width="1.5"/>
+    <path d="M517 221L524 221" fill="none" stroke="#e69519" stroke-width="1.5"/>
+    <rect x="539" y="203" width="23" height="29" rx="4" fill="#ffffff" stroke="#e69519" stroke-width="1.5"/>
+    <path d="M545 213L556 213" fill="none" stroke="#e69519" stroke-width="1.5"/>
+    <path d="M545 221L552 221" fill="none" stroke="#e69519" stroke-width="1.5"/>
+    <path d="M615 220L670.0 220.0" fill="none" stroke="#43606e" stroke-width="2.5"/>
+    <path d="M672 220L664.0 215.5L664.0 224.5Z" fill="#43606e" stroke="#43606e" stroke-width="1"/>
+    <rect x="682" y="155" width="250" height="130" rx="10" fill="#d9f4ea" stroke="#007c71" stroke-width="1.5"/>
+    <text x="807" y="185" text-anchor="middle" font-size="19" font-weight="700" fill="#132f3c">Learner</text>
+    <text x="807" y="263" text-anchor="middle" font-size="15" font-weight="550" fill="#132f3c">Update π<tspan dy="4" font-size="12">θ</tspan><tspan dy="-4" dx="5">·  step k</tspan></text>
+    <path d="M741 235L772 209 798 223 825 202 848 211" fill="none" stroke="#007c71" stroke-width="3"/>
+    <circle cx="741" cy="235" r="4" fill="#ffffff" stroke="#007c71" stroke-width="2"/>
+    <circle cx="772" cy="209" r="4" fill="#ffffff" stroke="#007c71" stroke-width="2"/>
+    <circle cx="798" cy="223" r="4" fill="#ffffff" stroke="#007c71" stroke-width="2"/>
+    <circle cx="825" cy="202" r="4" fill="#ffffff" stroke="#007c71" stroke-width="2"/>
+    <circle cx="848" cy="211" r="4" fill="#ffffff" stroke="#007c71" stroke-width="2"/>
+    <path d="M849 211L869.3 198.1" fill="none" stroke="#007c71" stroke-width="3"/>
+    <path d="M871 197L861.8 197.5L866.7 205.1Z" fill="#007c71" stroke="#007c71" stroke-width="1"/>
+    <rect x="28" y="309" width="904" height="141" rx="10" fill="#ffffff" stroke="#c2e2d7" stroke-width="1.5"/>
+    <text x="49" y="342" text-anchor="start" font-size="19" font-weight="700" fill="#007c71">Truncated importance sampling</text>
+    <text x="49" y="377" text-anchor="start" font-size="19" font-weight="650" fill="#132f3c" font-family="'SFMono-Regular', Consolas, Menlo, monospace">w = min(π<tspan dy="4" font-size="14">θ</tspan><tspan dy="-4" dx="5">/ π</tspan><tspan dy="4" font-size="14">behavior</tspan><tspan dy="-4">, C)</tspan></text>
+    <text x="49" y="407" text-anchor="start" font-size="16" font-weight="500" fill="#43606e">The cap limits extreme weights at the cost of bias.</text>
+    <text x="49" y="430" text-anchor="start" font-size="15" font-weight="500" fill="#43606e">Freeze w before the policy update. Stale data remain off-policy.</text>
+    <path d="M637 417L637.0 327.0" fill="none" stroke="#43606e" stroke-width="1.6"/>
+    <path d="M637 325L632.5 333.0L641.5 333.0Z" fill="#43606e" stroke="#43606e" stroke-width="1"/>
+    <path d="M637 417L894.0 417.0" fill="none" stroke="#43606e" stroke-width="1.6"/>
+    <path d="M896 417L888.0 412.5L888.0 421.5Z" fill="#43606e" stroke="#43606e" stroke-width="1"/>
+    <text x="617" y="339" text-anchor="middle" font-size="16" font-weight="700" fill="#132f3c">w</text>
+    <text x="909" y="422" text-anchor="middle" font-size="16" font-weight="700" fill="#132f3c">r</text>
+    <path d="M637 417L758 364 841 328" fill="none" stroke="#43606e" stroke-width="1.8" stroke-dasharray="5 5"/>
+    <path d="M637 364H758V417" fill="none" stroke="#e69519" stroke-width="1.6" stroke-dasharray="4 4"/>
+    <path d="M637 417L758 364H878" fill="none" stroke="#007c71" stroke-width="4"/>
+    <circle cx="758" cy="364" r="5" fill="#ffffff" stroke="#007c71" stroke-width="2.5"/>
+    <text x="617" y="370" text-anchor="middle" font-size="15" font-weight="600" fill="#43606e">C</text>
+    <text x="758" y="438" text-anchor="middle" font-size="15" font-weight="600" fill="#43606e">C</text>
+    <text x="830" y="390" text-anchor="middle" font-size="15" font-weight="700" fill="#007c71">Capped</text>
+  </g>
+</svg>

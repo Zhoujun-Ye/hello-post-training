@@ -1,25 +1,71 @@
-**简体中文** · [English](../../en/part2-post-training/ch16_rewards_verifiers.md) · [返回教程目录](../README.md) · [返回仓库主页](../../../README.md)
+**简体中文** · [English](../../en/part2-post-training/ch16_rewards_verifiers.md) · [教程目录](../README.md) · [仓库主页](../../../README.md)
 
 # 第 16 章 · 奖励设计、Reward Hacking 与自验证
 
-## 1. 本章导读与核心问题
+> [!NOTE]
+> **核心问题**：训练通过率越来越高，真正的正确率为什么反而下降？
+>
+> **学习目标**：从审计表计算误报与漏报，推导奖励误差的放大效应，训练成对偏好模型。
+>
+> **先修与练习**：第 8、15 章；练习 27、28。
+>
+> **预计用时**：约 40 分钟。
+
+## 1. 为什么需要它？一个真实场景
+
+任务是“返回列表里第一个有效元素”。训练样例中，有效元素恰好都在第一位。模型交上来一句 `return items[0]`，测试全绿。你把第一项换成空值，第二项放入正确答案，程序立刻出错。
 
 一个代码模型通过了更多训练测试，却在新输入上错得更多。优化器可能完全没出错：它学会了让 Verifier 点头。要定位问题，先区分**训练时能测量的代理奖励**和**真正关心的任务质量**。
 
-## 2. 直觉与图解
+一个漏测的边界条件会影响多少次更新？先量出今天的误差，再看优化器会怎样改变明天的答案分布。
 
-审计 100 个答案：真正正确的 40 个中漏掉 4 个，错误的 60 个中放过 12 个。
+## 2. 一图看懂与直觉推导
 
-```text
-                 accepted   rejected
-correct             36          4
-incorrect           12         48
-proxy = 48/100     truth = 40/100     bias = +0.08
+```mermaid
+flowchart TD
+    A["同一份候选答案"] --> B["奖励模型 RM：偏好分数"]
+    A --> C["验证器：测试或规则"]
+    B --> D["高分陷阱：冗长或迎合"]
+    C --> E["假通过：硬编码样例"]
+    C --> F["只检查格式：标签对，解答错"]
+    D --> G["等长对照，独立核查事实"]
+    E --> H["留出测试，单独核验正确性"]
+    F --> H
+    classDef risk fill:#ffedd5,stroke:#c2410c,color:#431407
+    classDef audit fill:#ccfbf1,stroke:#0f766e,color:#134e4a
+    class D,E,F risk
+    class G,H audit
 ```
 
-假阳性率是 12/60，不是 12/48；后者回答的是“已通过的答案中有多少是错的”。假阴性率为 4/40。若真实正确率为 $a$，则平均偏差为 $(1-a)\mathrm{FPR}-a\thinspace\mathrm{FNR}$。两类错误可能恰好抵消，所以平均偏差为零也不能证明判分可靠。
+橙色框列的是可能的漏洞。读最右边一列：标签确实完整，检查也没有执行错，错在把“格式合法”当成了“任务完成”。
 
-## 3. 核心数学与算法
+找独立评审复核 100 个答案。真正正确的 40 个中漏掉 4 个，错误的 60 个中放过 12 个。
+
+| 独立判定 | 验证器接受 | 验证器拒绝 | 合计 |
+|---|---:|---:|---:|
+| 正确 | 36 | 4 | 40 |
+| 错误 | 12 | 48 | 60 |
+| 合计 | 48 | 52 | 100 |
+
+先沿行读。假阳性率是 $12/60=20\%$，假阴性率是 $4/40=10\%$。再沿第一列读：已接受的答案中有 $12/48=25\%$ 是错的。分子还是 12，换个分母就换了问题。
+
+代理得分为 $48/100$，真实正确率为 $40/100$。多放过 12 个、少算 4 个，净多 8 个百分点。
+
+## 3. 核心数学与算法拆解
+
+### 从审计表推到平均偏差
+
+设真实正确率为 $a$。被接受的答案要么正确且没被漏掉，要么错误却被放过。把两种概率相加，再减去 $a$：
+
+```math
+\begin{aligned}
+\mathbb{P}(\mathrm{accept})&=a(1-\mathrm{FNR})+(1-a)\mathrm{FPR},\\
+\mathrm{bias}&=(1-a)\mathrm{FPR}-a\thinspace\mathrm{FNR}\\
+&=0.6\cdot0.2-0.4\cdot0.1=0.08.
+\end{aligned}
+```
+
+若把误放和漏掉的个数都改成 4，偏差就为零，仍有 8 个答案被判错。做课程筛选时，这 8 个错误甚至能把原本全对或全错的组变成混合组。
 
 ### Goodhart's Law：优化如何放大误差
 
@@ -28,16 +74,20 @@ proxy = 48/100     truth = 40/100     bias = +0.08
 固定提示，令 $\beta\gt 0$，在参考策略支持集内优化。将奖励移进对数：
 
 ```math
-J=\mathbb{E}_ {\pi}[\hat{R}]-\beta D_{\mathrm{KL}}(\pi \parallel \pi_{\mathrm{ref}})
+J=\mathbb{E}_{\pi}[\hat{R}]-\beta D_{\mathrm{KL}}(\pi \parallel \pi_{\mathrm{ref}})
 =-\beta\sum_y\pi(y)\log\frac{\pi(y)}{\pi_{\mathrm{ref}}(y)e^{\hat{R}(y)/\beta}}.
 ```
+
+这里用到 $\log e^{\hat{R}/\beta}=\hat{R}/\beta$。分母像一个新策略，但它的总质量通常不是 1。
 
 把分母归一化。设配分函数有限：
 
 ```math
 Z=\sum_y\pi_{\mathrm{ref}}(y)e^{\hat{R}(y)/\beta},\qquad
-\pi^{\star}_ {\hat{R}}(y)=\pi_{\mathrm{ref}}(y)e^{\hat{R}(y)/\beta}/Z.
+\pi^{\star}_{\hat{R}}(y)=\pi_{\mathrm{ref}}(y)e^{\hat{R}(y)/\beta}/Z.
 ```
+
+把原分母写成 $Z\pi^{\star}_{\hat{R}}(y)$，再把与 $y$ 无关的 $\log Z$ 提到求和外：
 
 ```math
 J=\beta\log Z-\beta D_{\mathrm{KL}}(\pi \parallel \pi^{\star}_{\hat{R}}).
@@ -46,7 +96,7 @@ J=\beta\log Z-\beta D_{\mathrm{KL}}(\pi \parallel \pi^{\star}_{\hat{R}}).
 KL 非负且仅在分布相同时为零，所以在所有允许的分布里最优解唯一。代入误差分解：
 
 ```math
-\pi^{\star}_ {\hat{R}}(y)\propto\pi^{\star}_ {R_{\mathrm{true}}}(y)\exp(\Delta R(y)/\beta).
+\pi^{\star}_{\hat{R}}(y)\propto\pi^{\star}_{R_{\mathrm{true}}}(y)\exp(\Delta R(y)/\beta).
 ```
 
 若两个答案真实质量和参考概率相同，一个被多打 0.4 分，$\beta=0.2$ 时它的相对概率变为 $e^2\approx7.39$ 倍。减小正则会放大相对高估。即使参考分布上相关性很好，代理分数也可能继续上升而真实表现停滞甚至下降。
@@ -61,21 +111,25 @@ KL 非负且仅在分布相同时为零，所以在所有允许的分布里最�
 
 单对导数为 $\sigma(d)-1$，排错的样本纠偏更强。把两个分数同时加上任意 $c(x)$，差值不变；最优策略分子和 Z 也同时乘以 $e^{c(x)/\beta}$。因此偏好数据无法确定跨提示的绝对零点，单个总分也不能指出哪句事实错了。
 
+拿一对打成平手的答案试试：$d=0$ 时，胜率是 $1/2$，损失是 $\log 2$，对分差的导数是 $-1/2$。梯度下降会提高胜者分数、降低败者分数。
+
 ### 选择验证方式
 
-- 代码和形式数学优先用 RLVR 单元测试或符号等价检查；对话风格可用标量 RM。开放写作可让生成式评审先给逐项批评再评分。
-- 将量表拆为二值项 $c_j$，记 $R=\sum_{j=1}^K w_jc_j$。记录每项贡献，再用确定性产物检查和整体评审交叉验证，防止逐项达标却没解决问题。
+| 任务 | 优先信号 | 仍需检查 |
+|---|---|---|
+| 代码、形式数学 | RLVR 测试、符号等价检查 | 边界样例与等价写法 |
+| 对话风格 | 标量奖励模型（RM）排序 | 有没有把篇幅当偏好 |
+| 开放写作 | 生成式评审逐项批评后打分 | 事实依据与任务整体完成度 |
 
-```text
-generate several candidates
-verify each against independent evidence
-retain verified solutions as training targets
-evaluate first-attempt success on held-out tasks
-```
+将量表拆为二值项 $c_j$，记 $R=\sum_{j=1}^K w_jc_j$。记录每项贡献，再用确定性产物检查和整体评审交叉验证，防止逐项达标却没解决问题。
+
+**自验证闭环**：为同一问题生成多个候选，用独立证据逐个检查，只保留验证通过的解作为训练目标。评估时换一批留出题，报告**首次作答**的成功率。否则，多试几次带来的收益很容易被误算成模型的进步。
 
 这条自验证路径依赖 Generator–Verifier Gap：验证候选解确实比构造解容易。开放任务中定义可靠标准本身可能就和解题一样难。
 
-## 4. 常见陷阱与工程洞察
+## 4. 工程实战与常见踩坑
+
+回到列表题，给验证器补一条“首项无效、第二项有效”的测试，再留一批从未参与奖励计算的样例。前者修复已知漏洞，后者才有机会发现下一个漏洞。
 
 > [!WARNING]
 > Reward Hacking 常有三种表现：冗长、迎合或文风骗过 RM；硬编码样例骗过狭窄测试集；几乎零解题率时只学会格式标签。分别用等长事实对照、留出测试、独立报告格式与正确率来排查。
@@ -83,27 +137,58 @@ evaluate first-attempt success on held-out tasks
 > [!NOTE]
 > 多数投票可以平滑随机波动，却无法消除同一评审共享的偏见。更长的批评也不是独立证据。定期从当前策略的高分区重新抽检。
 
-## 5. 动手练习与自测
+## 5. 动手实现与互动自测
 
 - 主练习 [27_reward_model.py](../../../exercises/27_reward_model.py) · [测试](../../../tests/test_27_reward_model.py) · [参考实现](../../../reference/27_reward_model.py)
 - 主练习 [28_reward_model_step.py](../../../exercises/28_reward_model_step.py) · [测试](../../../tests/test_28_reward_model_step.py) · [参考实现](../../../reference/28_reward_model_step.py)
 
+### 实现清单
+
 - `pairwise_reward_loss` 接收两个 `[B]` 分数，使用稳定的 `-logsigmoid(d - margin)` 均值。可选固定 margin 默认为零，不求导；只给分数梯度，不加中心化项。
 - `verifier_audit` 输入非空布尔向量 `truth, accepted`，依次返回 FPR、FNR、平均代理减真实值。某类分母为空时相应比率为 NaN。
 - `reward_model_step` 独立实现。将先胜后负的 `[B,2,L]` 展平，模型输出 `[2B,L,1]`。按回答掩码找最后一个有效位置本身，不像预测下一 token 那样左移。用 FP32 算分数和无 margin 损失，清梯度、反传、更新，返回脱图的更新前 `[B,2]` 分数与标量损失。
+
+`margin` 若提供，形状为 `[B]`；大幅有限分差下损失也应有限。用审计表检查三个返回标量是否依次为 0.2、0.1、0.08。
+
+练习 28 保留完整上下文，回答非空，关闭 dropout。若布尔回答掩码为 `[0,0,1,1,0]`，应取从零开始的第 3 位。用回答长度减一会读到第 1 位，那还在提示里。
 
 ```bash
 POSTTRAINLAB_TARGET=exercises bash run-test 27
 POSTTRAINLAB_TARGET=exercises bash run-test 28
 ```
 
-**自测**
+### 自测
 
 1. 为什么整道题都多给一分与仅给某个答案多一分后果不同？
+
+<details>
+<summary>查看答案</summary>
+
+同题加分在成对分差中抵消，在最优策略中也会被归一化消掉。只给一个答案加 1 分，它相对其他答案的概率比就乘上 $e^{1/\beta}$。
+
+</details>
+
 2. 若真实正确率下降而通过率上升，应优先抽查哪些答案？
 
-## 6. 延伸阅读与导航
+<details>
+<summary>查看答案</summary>
+
+先看当前策略中新近高分、训练通过却在留出检查中失败的答案，按长度、模板和边界条件分组。另留一份随机样本估计总体误差，不能拿定向排查的样本直接估算整体 FPR。
+
+</details>
+
+## 6. 本章小结与延伸阅读
+
+- 误报率与漏报率要分开看，平均偏差可能互相抵消。
+- KL 正则下，相对高估会以指数因子改变答案的相对概率。
+- 偏好模型学习分差，验证器检查规则，两者都需要独立证据。
+
+检查更严格，单次评分也可能更慢。假如程序还在等测试，训练器已经更新了三次，这份答案还能用吗？第 17 章沿着队列追踪它。
+
+**延伸阅读**
 
 [Prompt-Level Reward Specifications](https://arxiv.org/html/2605.29275v1) · [算法索引](../../../ALGORITHMS.md)
 
-[上一章: 15](ch15_data_curriculum.md) · [下一章: 17](ch17_rl_systems_infra.md)
+---
+
+[上一章: 15](ch15_data_curriculum.md) · [教程目录](../README.md) · [下一章: 17](ch17_rl_systems_infra.md)

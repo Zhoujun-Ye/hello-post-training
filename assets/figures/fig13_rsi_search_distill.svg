@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 469" width="960" height="469" role="img" aria-labelledby="title desc">
+  <title id="title">Recursive self-improvement and the Goodhart trap</title>
+  <desc id="desc">Search for candidates, filter with a verifier, and distill winners into a new policy. Evaluate without search on held-out tasks. The schematic compares reliable verification with a rising proxy score that hides falling true Pass@1.</desc>
+  <defs>
+    <pattern id="paper" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M24 0H0V24" fill="none" stroke="#c2e2d7" stroke-width="1"/>
+    </pattern>
+  </defs>
+  <rect x="1" y="1" width="958" height="467" rx="18" fill="#f4fbf7" stroke="#c2e2d7" stroke-width="2"/>
+  <g font-family="system-ui, -apple-system, 'Segoe UI', Arial, sans-serif" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M2 19Q2 2 19 2H941Q958 2 958 19V71H2Z" fill="url(#paper)" opacity=".55"/>
+    <path d="M2 71L958 71" fill="none" stroke="#c2e2d7" stroke-width="1.5"/>
+    <rect x="28" y="18" width="49" height="36" rx="7" fill="#007c71" stroke="none" stroke-width="1.5"/>
+    <text x="52.5" y="41.0" text-anchor="middle" font-size="18" font-weight="700" fill="#ffffff">13</text>
+    <text x="93" y="45" text-anchor="start" font-size="26" font-weight="750" fill="#132f3c">Recursive self-improvement and the Goodhart trap</text>
+    <path d="M806 51C839 51 827 24 859 24M836 37Q844 52 871 52" fill="none" stroke="#007c71" stroke-width="2.4" stroke-dasharray="4 6"/>
+    <circle cx="876" cy="52" r="4" fill="#ffffff" stroke="#007c71" stroke-width="2"/>
+    <path d="M904 16Q906 11 909 16L915 28L929 30Q934 31 930 35L920 45L922 58Q923 63 918 61L906 54L894 61Q889 63 890 58L892 45L882 35Q878 31 883 30L897 28Z" fill="#ffc84b" stroke="#132f3c" stroke-width="2.6"/>
+    <path d="M901 36v4m10-4v4" fill="none" stroke="#132f3c" stroke-width="2.7"/>
+    <rect x="27" y="95" width="452" height="349" rx="10" fill="#ffffff" stroke="#c2e2d7" stroke-width="1.5"/>
+    <rect x="495" y="95" width="438" height="349" rx="10" fill="#ffffff" stroke="#c2e2d7" stroke-width="1.5"/>
+    <text x="46" y="127" text-anchor="start" font-size="20" font-weight="700" fill="#132f3c">Search, verify, distill</text>
+    <text x="514" y="127" text-anchor="start" font-size="20" font-weight="700" fill="#132f3c">When the proxy improves</text>
+    <rect x="49" y="156" width="170" height="70" rx="10" fill="#d9f4ea" stroke="#007c71" stroke-width="1.5"/>
+    <text x="134.0" y="184.0" text-anchor="middle" font-size="17" font-weight="700" fill="#132f3c">Policy</text>
+    <text x="134.0" y="208.0" text-anchor="middle" font-size="15" font-weight="500" fill="#43606e">One attempt</text>
+    <rect x="286" y="156" width="170" height="70" rx="10" fill="#e8f2fc" stroke="#2b6cb0" stroke-width="1.5"/>
+    <text x="371.0" y="184.0" text-anchor="middle" font-size="17" font-weight="700" fill="#132f3c">Test-time search</text>
+    <text x="371.0" y="208.0" text-anchor="middle" font-size="15" font-weight="500" fill="#43606e">Many candidates</text>
+    <rect x="286" y="264" width="170" height="70" rx="10" fill="#fff3d6" stroke="#e69519" stroke-width="1.5"/>
+    <text x="371.0" y="292.0" text-anchor="middle" font-size="17" font-weight="700" fill="#132f3c">Verifier filter</text>
+    <text x="371.0" y="316.0" text-anchor="middle" font-size="15" font-weight="500" fill="#43606e">Keep winners</text>
+    <rect x="49" y="264" width="170" height="70" rx="10" fill="#d9f4ea" stroke="#007c71" stroke-width="1.5"/>
+    <text x="134.0" y="292.0" text-anchor="middle" font-size="17" font-weight="700" fill="#132f3c">Distill</text>
+    <text x="134.0" y="316.0" text-anchor="middle" font-size="15" font-weight="500" fill="#43606e">Update policy</text>
+    <path d="M229 191L274.0 191.0" fill="none" stroke="#007c71" stroke-width="2.2"/>
+    <path d="M276 191L268.0 186.5L268.0 195.5Z" fill="#007c71" stroke="#007c71" stroke-width="1"/>
+    <path d="M371 234L371.0 254.0" fill="none" stroke="#007c71" stroke-width="2.2"/>
+    <path d="M371 256L375.5 248.0L366.5 248.0Z" fill="#007c71" stroke="#007c71" stroke-width="1"/>
+    <path d="M276 299L231.0 299.0" fill="none" stroke="#007c71" stroke-width="2.2"/>
+    <path d="M229 299L237.0 303.5L237.0 294.5Z" fill="#007c71" stroke="#007c71" stroke-width="1"/>
+    <path d="M134 256L134.0 236.0" fill="none" stroke="#007c71" stroke-width="2.2"/>
+    <path d="M134 234L129.5 242.0L138.5 242.0Z" fill="#007c71" stroke="#007c71" stroke-width="1"/>
+    <path d="M49 191H39V397H60" fill="none" stroke="#2b6cb0" stroke-width="2" stroke-dasharray="4 5"/>
+    <path d="M61 397L55.0 393.6L55.0 400.4Z" fill="#2b6cb0" stroke="#2b6cb0" stroke-width="1"/>
+    <rect x="71" y="362" width="384" height="65" rx="10" fill="#e8f2fc" stroke="none" stroke-width="1.5"/>
+    <text x="263" y="388" text-anchor="middle" font-size="17" font-weight="700" fill="#2b6cb0">Held-out Pass@1</text>
+    <text x="263" y="412" text-anchor="middle" font-size="15" font-weight="500" fill="#43606e">Evaluate the updated policy without search</text>
+    <path d="M520 157L552 157" fill="none" stroke="#007c71" stroke-width="3"/>
+    <text x="564" y="162" text-anchor="start" font-size="15" font-weight="550" fill="#132f3c">True verifier: held-out Pass@1</text>
+    <path d="M520 180L552 180" fill="none" stroke="#2b6cb0" stroke-width="3" stroke-dasharray="6 5"/>
+    <text x="564" y="185" text-anchor="start" font-size="15" font-weight="550" fill="#132f3c">Proxy training: proxy score</text>
+    <path d="M520 203L552 203" fill="none" stroke="#d9534f" stroke-width="3"/>
+    <text x="564" y="208" text-anchor="start" font-size="15" font-weight="550" fill="#132f3c">Proxy training: held-out Pass@1</text>
+    <path d="M552 253L905 253" fill="none" stroke="#c2e2d7" stroke-width="1" stroke-dasharray="4 5"/>
+    <path d="M552 299L905 299" fill="none" stroke="#c2e2d7" stroke-width="1" stroke-dasharray="4 5"/>
+    <path d="M552 345L905 345" fill="none" stroke="#c2e2d7" stroke-width="1" stroke-dasharray="4 5"/>
+    <path d="M552 391L552.0 230.0" fill="none" stroke="#43606e" stroke-width="1.7"/>
+    <path d="M552 228L547.5 236.0L556.5 236.0Z" fill="#43606e" stroke="#43606e" stroke-width="1"/>
+    <path d="M552 391L911.0 391.0" fill="none" stroke="#43606e" stroke-width="1.7"/>
+    <path d="M913 391L905.0 386.5L905.0 395.5Z" fill="#43606e" stroke="#43606e" stroke-width="1"/>
+    <text x="529" y="252" text-anchor="middle" font-size="14" font-weight="500" fill="#43606e">High</text>
+    <text x="529" y="390" text-anchor="middle" font-size="14" font-weight="500" fill="#43606e">Low</text>
+    <path d="M554 346L624 316L694 292L764 272L834 260L896 249" fill="none" stroke="#007c71" stroke-width="3.5"/>
+    <circle cx="624" cy="316" r="4" fill="#ffffff" stroke="#007c71" stroke-width="2.3"/>
+    <circle cx="694" cy="292" r="4" fill="#ffffff" stroke="#007c71" stroke-width="2.3"/>
+    <circle cx="764" cy="272" r="4" fill="#ffffff" stroke="#007c71" stroke-width="2.3"/>
+    <circle cx="834" cy="260" r="4" fill="#ffffff" stroke="#007c71" stroke-width="2.3"/>
+    <circle cx="896" cy="249" r="4" fill="#ffffff" stroke="#007c71" stroke-width="2.3"/>
+    <path d="M554 346L624 306L694 279L764 257L834 234L896 225" fill="none" stroke="#2b6cb0" stroke-width="3.5" stroke-dasharray="6 5"/>
+    <circle cx="624" cy="306" r="4" fill="#ffffff" stroke="#2b6cb0" stroke-width="2.3"/>
+    <circle cx="694" cy="279" r="4" fill="#ffffff" stroke="#2b6cb0" stroke-width="2.3"/>
+    <circle cx="764" cy="257" r="4" fill="#ffffff" stroke="#2b6cb0" stroke-width="2.3"/>
+    <circle cx="834" cy="234" r="4" fill="#ffffff" stroke="#2b6cb0" stroke-width="2.3"/>
+    <circle cx="896" cy="225" r="4" fill="#ffffff" stroke="#2b6cb0" stroke-width="2.3"/>
+    <path d="M554 346L624 322L694 314L764 333L834 366L896 379" fill="none" stroke="#d9534f" stroke-width="3.5"/>
+    <circle cx="624" cy="322" r="4" fill="#ffffff" stroke="#d9534f" stroke-width="2.3"/>
+    <circle cx="694" cy="314" r="4" fill="#ffffff" stroke="#d9534f" stroke-width="2.3"/>
+    <circle cx="764" cy="333" r="4" fill="#ffffff" stroke="#d9534f" stroke-width="2.3"/>
+    <circle cx="834" cy="366" r="4" fill="#ffffff" stroke="#d9534f" stroke-width="2.3"/>
+    <circle cx="896" cy="379" r="4" fill="#ffffff" stroke="#d9534f" stroke-width="2.3"/>
+    <text x="729" y="423" text-anchor="middle" font-size="15" font-weight="550" fill="#43606e">Training rounds  ·  illustrative trends</text>
+  </g>
+</svg>

@@ -2,32 +2,51 @@
 
 # Chapter 03 · Policy Gradients: REINFORCE and Baselines
 
-## Overview & Core Question
+> [!NOTE]
+> **Core Question**: How can a model learn from a pass or fail when the test has no derivative?<br>
+> **Learning Goals**: Derive REINFORCE, distinguish unbiasedness from low variance and implement one rollout and update.<br>
+> **Prerequisites & Exercises**: Chapters 01–02, chain rule and PyTorch autograd. Exercises 01–04.<br>
+> **Est. Time**: 70 min
+
+## 1. Why This Matters: A Concrete Scenario
+
+You wire the coding assistant to a test runner. One program passes; the other indexes past the end of an array. You turn the two scores into a tensor and call `backward()`. There is no path back to the model. Before rewriting the test runner, look up one more thing in the generation trace: how likely did the model think those tokens were?
 
 A unit test returns a bit. There is no derivative through the test or through a sampled token ID. What **is** differentiable is the probability the model assigned to that answer. REINFORCE uses this fact to update a pretrained or SFT policy directly, without fitting a table of action values for the vocabulary.
 
 The central question is which number to multiply by each token's log-probability gradient. We'll derive three answers: the full return, Reward-to-Go, and a centered return. Their expectations can agree while individual updates look very different.
 
-## Intuition & Visual Walkthrough
+## 2. Visual Intuition & Worked Example
+
+### Four actions: what survives subtracting 10?
+
+<img src="../../../assets/figures/fig02_policy_gradient_baseline.svg" width="100%" alt="Four equally likely actions earn 8, 9, 11 and 12. Subtracting 10 cuts total logit gradient variance from 76.25 to 1.25.">
+
+1. Four equally likely actions have mean return $(8+9+11+12)/4=10$. Subtract that known constant to get weights $(-2,-1,1,2)$.
+2. Watch just the first logit. The derivative of log probability with respect to it is $1-0.25=0.75$ when action 1 wins and $-0.25$ otherwise. The original mean update is $(8\cdot0.75-32\cdot0.25)/4=-0.5$.
+3. After centering, the mean is $(-2\cdot0.75-2\cdot0.25)/4=-0.5$. Same direction, same size. The estimate no longer relies on large positive and negative contributions canceling across draws.
+
+The figure reports **variance summed over the four logit gradient components**, not the variance of returns. Keep 76.25 and 1.25 in mind. We'll recover both when we derive the optimal baseline.
+
+### Two actions: even a failure can give the right gradient
 
 Consider a one-token answer. The correct token has probability $p=0.8$ controlled by a single logit $z$ with $p=1/(1+\exp(-z))$. Differentiating the two log probabilities gives scores $1-p$ and $-p$.
 
-```text
-            prob    R    score    R*score    (R-0.2)*score
-pass        0.8     1     0.2       0.2           0.16
-fail        0.2     0    -0.8       0             0.16
-```
+| Outcome | Probability | $R$ | $g$ (score) | $Rg$ | $(R-0.2)g$ |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Pass | 0.8 | 1 | 0.2 | 0.2 | 0.16 |
+| Fail | 0.2 | 0 | −0.8 | 0 | 0.16 |
 
 Both weighted columns average to $0.16=p(1-p)$, the exact derivative of expected reward. But the last column gives it on **every draw**. Why is the best baseline here 0.2 when the average reward is 0.8? Keep the large magnitude of the failure score in mind.
 
-## Core Mathematics & Algorithm
+## 3. Core Math & Algorithm Breakdown
 
-### 1. Differentiate the distribution
+### Differentiate the distribution
 
 Number tokens from 1, let $s_t=(x,y_{\lt t})$, and use fixed rewards with no explicit parameter dependence. For a bounded completion length and $0\lt \gamma\le1$, maximize
 
 ```math
-J(\theta)=\mathbb{E}_ {x\sim\mathcal{D},\ y\sim\pi_\theta(\cdot\mid x)}[R(x,y)],
+J(\theta)=\mathbb{E}_{x\sim\mathcal{D},\ y\sim\pi_\theta(\cdot\mid x)}[R(x,y)],
 \qquad R(x,y)=\sum_{k=1}^T\gamma^{k-1}r_k.
 ```
 
@@ -39,7 +58,9 @@ For a positive likelihood, $\nabla_\theta f=f\nabla_\theta\log f$. At fixed $x$,
 =\mathbb{E}\left[\sum_t\sum_k\gamma^{k-1}g_t r_k\mid x\right].
 ```
 
-### 2. Remove the past by causality
+There are two clocks in the last sum. Position $t$ identifies the probability we differentiate. Position $k$ identifies the reward paying for it. Picture a grid of pairs and cross out the cells where the decision came too late.
+
+### Remove the past by causality
 
 At a fixed prefix the mean score vanishes by normalization:
 
@@ -56,9 +77,11 @@ G_t=\sum_{k=t}^T\gamma^{k-t}r_k,\qquad
 \nabla_\theta J=\mathbb{E}\left[\sum_{t=1}^T\gamma^{t-1}g_t G_t\right].
 ```
 
+Try two tokens. Of the four products, causality removes only $g_2 r_1$ in expectation. That leaves $g_1(r_1+\gamma r_2)+\gamma g_2 r_2$. Notice the discount outside the second term.
+
 For rewards $(2,4)$ and $\gamma=0.5$, the returns-to-go are $(4,4)$ but the gradient weights are $(4,2)$. With only a terminal reward and $\gamma=1$, every token gets the same outcome. Each still has its own score vector.
 
-### 3. Subtract an independent baseline
+### Subtract an independent baseline
 
 A prefix-only number satisfies $\mathbb{E}[g_t b(s_t)\mid s_t]=b(s_t)\mathbb{E}[g_t\mid s_t]=0$. Averaging over prefixes preserves zero. Hence replacing $G_t$ by $G_t-b(s_t)$ leaves the expected gradient unchanged. With $b=V^\pi$, conditioning on $(s_t,y_t)$ gives $Q^\pi(s_t,y_t)-V^\pi(s_t)=A^\pi(s_t,y_t)$ in expectation.
 
@@ -84,7 +107,9 @@ repeat:
     zero_grad(); backward(loss); step()
 ```
 
-### 4. Which baseline minimizes variance?
+This repairs the disconnected graph from the opening. Sampling chooses which tokens to score. Replay recomputes the log probabilities of those fixed tokens. Gradients flow through replay; the test runner supplies the weights.
+
+### Which baseline minimizes variance?
 
 At one state and one step, put $h=g(G-b)$ and $w=\Vert g\Vert_2^2$. The trace of the conditional covariance is $\mathbb{E}[\Vert h\Vert_2^2\mid s]-\Vert\mathbb{E}[h\mid s]\Vert_2^2$. Its second term is independent of $b$. Differentiate the first:
 
@@ -100,20 +125,22 @@ b^{\star}(s)=\frac{\mathbb{E}[wG\mid s]}{\mathbb{E}[w\mid s]},\qquad
 b^{\star}(s)-V^\pi(s)=\frac{\mathrm{Cov}(w,G\mid s)}{\mathbb{E}[w\mid s]}.
 ```
 
-In the example the ratio is $0.032/0.16=0.2$. Large failure gradients make errors on failures expensive. Computing individual gradient norms for an LLM is costly, so a learned prefix value is a practical alternative, not a universal variance optimum.
+**Check the figure.** In the four-action case every score has squared norm $0.75^2+3\cdot0.25^2=0.75$, so the optimal baseline is the mean, 10. The mean gradient is $(-0.5,-0.25,0.25,0.5)$ with squared norm 0.625. The second moment of the weights goes from 102.5 to 2.5. Substitution into the covariance trace gives $0.75\cdot102.5-0.625=76.25$ and $0.75\cdot2.5-0.625=1.25$.
 
-### 5. Sharing information across responses
+**Back to pass and fail.** In the binary example the ratio is $0.032/0.16=0.2$. Large failure gradients make errors on failures expensive. Computing individual gradient norms for an LLM is costly, so a learned prefix value is a practical alternative, not a universal variance optimum.
+
+### Sharing information across responses
 
 For $B\ge2$ independent draws from one prompt, hold the other responses fixed. Their leave-one-out (LOO) mean $\bar{R}_{-i}$ is independent of draw $i$ given the prompt, so the score argument applies. The inclusive mean instead gives
 
 ```math
-R_i-\bar{R}=R_i-\frac{R_i+(B-1)\bar{R}_ {-i}}{B}
+R_i-\bar{R}=R_i-\frac{R_i+(B-1)\bar{R}_{-i}}{B}
 =\frac{B-1}{B}(R_i-\bar{R}_{-i}).
 ```
 
 The expected sequence gradient shrinks by that same factor. For scores of 1 and 0 the centered rewards are $\pm0.5$ instead of $\pm1$. Another cheap option is a scalar EMA: use the old baseline first, **then** update $b\gets\beta b+(1-\beta)\bar{R}$ with $\beta$ typically 0.9 to 0.999. It misses differences between prompts and positions.
 
-## Pitfalls & Practical Insights
+## 4. Engineering Insights & Common Pitfalls
 
 > [!WARNING]
 > **Positive weight does not guarantee higher probability.** For sequence scores $g_i$ and ascent step $\eta\sum_j w_jg_j$, a first-order expansion gives the expression below. Other samples can oppose the self term through shared parameters. Even an offset that cancels in expectation changes a finite batch.
@@ -124,17 +151,17 @@ The expected sequence gradient shrinks by that same factor. For scores of 1 and 
 ```
 
 > [!WARNING]
-> Detaching the inclusive mean does not make it independent. Likewise, fitting an optimal baseline on the same observations is a diagnostic, not proof of unbiasedness.
+> **Trace the baseline back to its data.** Detaching the inclusive mean does not make it independent. Likewise, fitting an optimal baseline on the same observations is a diagnostic, not proof of unbiasedness.
 
-> [!NOTE]
-> Binary reward variance $p(1-p)$ peaks at pass rate 0.5. For $0\lt p\lt 1$, split the sequence score $g$ by outcome to see why contrast alone is insufficient. Equal conditional means give no direction. At $p=0$ or $1$, exact centering removes every contribution; an inaccurate constant can leave noise.
+> [!TIP]
+> **Compare mean scores by outcome as well as pass rates.** Binary reward variance $p(1-p)$ peaks at pass rate 0.5. For $0\lt p\lt 1$, split the sequence score $g$ by outcome to see why contrast alone is insufficient. Equal conditional means give no direction. At $p=0$ or $1$, exact centering removes every contribution; an inaccurate constant can leave noise.
 
 ```math
 \mathbb{E}[(R-p)g\mid x]=p(1-p)
 \left(\mathbb{E}[g\mid x,R=1]-\mathbb{E}[g\mid x,R=0]\right).
 ```
 
-## Hands-On Exercises & Self-Check
+## 5. Hands-On Exercises & Self-Check
 
 **[01_returns.py](../../../exercises/01_returns.py)** · [Tests](../../../tests/test_01_returns.py) · [Reference](../../../reference/01_returns.py)
 
@@ -142,21 +169,28 @@ The expected sequence gradient shrinks by that same factor. For scores of 1 and 
 
 **[02_response_log_probs.py](../../../exercises/02_response_log_probs.py)** · [Tests](../../../tests/test_02_response_log_probs.py) · [Reference](../../../reference/02_response_log_probs.py)
 
-`response_log_probs` aligns output to token IDs: logits at column `t-1` predict column `t`. Include EOS; first column, prompt, padding and empty responses score exactly zero. Select valid predictions **before** log-softmax so unused nonfinite logits have zero gradient. Promote FP16/BF16 to FP32, otherwise preserve dtype.
+Given `[B,T,V]` `logits`, `[B,T]` `input_ids` and a boolean `[B,T]` `response_mask`, return differentiable `[B,T]` scores. `response_log_probs` aligns output to token IDs: logits at column `t-1` predict column `t`. Include EOS; first column, prompt, padding and empty responses score exactly zero. Select valid predictions **before** log-softmax so unused nonfinite logits have zero gradient. Promote FP16/BF16 to FP32, otherwise preserve dtype.
 
 **[03_reinforce.py](../../../exercises/03_reinforce.py)** · [Tests](../../../tests/test_03_reinforce.py) · [Reference](../../../reference/03_reinforce.py)
 
-`reinforce_loss` uses detached terminal rewards minus an external scalar, sums valid log probabilities per response and averages over responses, not tokens. `optimal_baseline` returns a detached weighted scalar (zero if all scores vanish). `centered_gradients` returns detached mean ascent vectors in inclusive, then LOO order; reject fewer than two samples with `ValueError`.
+`reinforce_loss` uses detached terminal rewards minus an external scalar, sums valid log probabilities per response and averages over responses, not tokens. Each row has at least one valid token. Only valid `log_probs` receive gradients. Never fit this loss baseline on the current batch.
+
+The two diagnostics take `[N]` rewards and `[N,D]` score vectors. `optimal_baseline` returns a detached weighted scalar (zero if all scores vanish). `centered_gradients` returns detached mean ascent vectors in inclusive, then LOO order; reject fewer than two samples with `ValueError`.
 
 **[04_reinforce_step.py](../../../exercises/04_reinforce_step.py)** · [Tests](../../../tests/test_04_reinforce_step.py) · [Reference](../../../reference/04_reinforce_step.py)
 
-`reinforce_step` is standalone. Repeat each prompt consecutively `G` times. Without gradients, call `torch.multinomial(probs, 1, generator=generator)`. At each step, run the model and sample only unfinished rows in original order. Stop when none remain. Keep the first EOS 0 and pad to `T` with zeros and a false mask. Call `verify(ids, mask)` once on `[B,G,T]`. Broadcast raw scores without a baseline. Freeze old log probabilities; replay the full prompt and response in one differentiable forward (`P-1+t` predicts response index `t`). Divide logits by the same temperature both times; compute probabilities, scores and losses in FP32.
+Implement `reinforce_step` independently, without importing earlier exercises. Turn off actor dropout. Check one update in four stages:
 
-Reject invalid sizes, nonpositive or nonfinite temperature and nonfinite used scores with `ValueError` before updating. Clear gradients, backpropagate the negative response mean and step once. Return detached `ids`, boolean `mask`, `old_log_probs`, `advantages` of shape `[B,G,T]` (masked entries zero) and pre-step `losses` of shape `[1]`.
+1. **Validate inputs.** Start with integer `prompt_ids` of shape `[B,P]`. Before sampling, raise `ValueError` if `group_size` (`G`) or `max_new_tokens` (`T`) is below 1, or if `temperature` (default 1.0) is nonpositive or nonfinite. The keyword argument `attention_mask` is required: a boolean `[B,P]` mask with left padding only. Reject empty or gapped prompts.
+2. **Sample without gradients.** Repeat each prompt consecutively `G` times. At each step, forward only unfinished rows in original order and draw with `torch.multinomial(probs, 1, generator=generator)`. Stop when none remain. Keep the first EOS 0 and pad to `T` with zeros and a false mask. Freeze the old log probabilities recorded during generation.
+3. **Score once.** Call `verify(ids, mask)` once on `[B,G,T]` to obtain detached `[B,G]` scores. Raise `ValueError` before updating for any nonfinite used score. Broadcast raw scores to valid positions without a baseline.
+4. **Replay and step once.** Replay the fixed full prompt and response in one differentiable batched teacher-forced forward (`P-1+t` predicts response index `t`). Never resample or backpropagate through generation. Divide logits by the same temperature in both passes. Compute probabilities, log probabilities, scores and losses in FP32. Sum valid log probabilities per response, multiply by its score and negate the mean over all `B*G` responses. Clear gradients, backpropagate and step once.
 
-04 accepts left-padded prompts. With boolean `attention_mask` rows `[0,1,1]` and `[1,1,1]`, both last columns predict the first response token. Append the response mask and slice to replay input width. Attention includes prompts; the loss does not.
+Return a dictionary of detached tensors: response-only `ids`, boolean `mask`, `old_log_probs`, `advantages` of shape `[B,G,T]` (masked entries zero) and pre-step `losses` of shape `[1]`.
 
-With `use_cache`, call `prefill` once, then `decode` only the newest token per row with a full-prefix attention mask. If rows 1 and 3 survive and then only the second of those survives, pass `[1,3]` and then `[1]` to `select_cache`. Never reuse the generation cache in gradient replay.
+**Cache generation only.** Repeat masks with prompts. Call `prefill(ids, mask)`, then always use `decode(last_ids, mask, cache)` with just the latest IDs `[N,1]` but the entire prefix mask. Both return next logits `[N,V]` and a cache. If rows 1 and 3 survive and then only the second of those survives, pass local indices `[1,3]` and then `[1]` to `select_cache` before the respective decodes.
+
+Replay without a cache. Append the response mask to the prompt mask, slice to the input width and pass it as `attention_mask=` to the actor. Attention includes prompts; the loss does not.
 
 Run from the repository root against the learner implementations:
 
@@ -167,13 +201,30 @@ POSTTRAINLAB_TARGET=exercises bash run-test 3
 POSTTRAINLAB_TARGET=exercises bash run-test 4
 ```
 
-1. Which step of the zero-mean proof fails if a baseline sees the current token?
-2. Why does dividing each sequence score by its own length change the update?
+**Check 1** · Which step of the zero-mean proof fails if a baseline sees the current token?
 
-## Further Reading & Navigation
+<details><summary><b>Reveal Answer</b></summary>
 
-[Williams, REINFORCE](https://people.cs.umass.edu/~barto/courses/cs687/williams92simple.pdf) · [Greensmith et al., Variance Reduction](https://jmlr.csail.mit.edu/papers/volume5/greensmith04a/greensmith04a.pdf) · [RLOO, §2.3](https://arxiv.org/pdf/2402.14740)
+Given $s_t$, the baseline still varies with $y_t$. It cannot leave the conditional expectation. For an extreme example set it equal to the reward of a one-token answer: every weight becomes zero, erasing the real gradient too.
 
-[Algorithm sources](../../../ALGORITHMS.md)
+</details>
 
-[← Previous](ch02_bellman.md) · [Next →](ch04_value_td_actor_critic.md)
+**Check 2** · Why does dividing each sequence score by its own length change the update?
+
+<details><summary><b>Reveal Answer</b></summary>
+
+Sequence log probability is a sum. Dividing by length makes an otherwise identical sequence contribution one fifth as large for ten tokens as for two. No single learning-rate change can undo those different scales.
+
+</details>
+
+## 6. Summary & Further Reading
+
+- Differentiate the log probability of sampled tokens. Causality removes past rewards but leaves the outer discount.
+- An action-independent baseline preserves the mean gradient. The variance optimum also depends on squared score norms.
+- Sampling records old statistics. Replay builds the graph. Sum within responses and average across them.
+
+**Next:** The odds of success can change several times between reading the prompt and writing the critical condition. How can a baseline keep up?
+
+[Williams, REINFORCE](https://people.cs.umass.edu/~barto/courses/cs687/williams92simple.pdf) · [Greensmith et al., Variance Reduction](https://jmlr.csail.mit.edu/papers/volume5/greensmith04a/greensmith04a.pdf) · [RLOO, §2.3](https://arxiv.org/pdf/2402.14740) · [Algorithm sources](../../../ALGORITHMS.md)
+
+[← Previous 02 Bellman Equations](ch02_bellman.md) · [Next 04 TD and Actor-Critic →](ch04_value_td_actor_critic.md)

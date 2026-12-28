@@ -1,12 +1,27 @@
-**简体中文** · [English](../../en/appendix/appendix_a_theoretical_synthesis.md) · [返回教程目录](../README.md) · [返回仓库主页](../../../README.md)
+**简体中文** · [English](../../en/appendix/appendix_a_theoretical_synthesis.md) · [教程目录](../README.md) · [仓库主页](../../../README.md)
 
 # 附录 A · 后训练目标与梯度的统一速查表
 
-## 1. 本章导读与核心问题
+> [!NOTE]
+> **核心问题**：两段代码算出同一个 KL，为什么反向传播的结果不同？
+>
+> **学习目标**：沿着掩码、优势、归约和裁剪追踪单个动作的系数，用小词表核对 KL 梯度。
+>
+> **先修与练习**：第 3、7、9、22 章；回顾练习 12。
+>
+> **预计用时**：约 50 分钟。
 
-两次训练记录的奖励和 KL 完全一样，一次还在提高某个稀有 token 的概率，另一次却已停止更新它。先别看算法名，问三个问题：**谁采的数据？靠什么区分动作？哪些量还在接收梯度？** 本附录给出两条核查路径：追踪每个 token 的分数函数系数，再用小词表核对 KL 梯度。
+## 1. 为什么需要它？一个真实场景
 
-## 2. 直觉与图解
+你重写了一段 KL 惩罚代码。损失对齐到小数点后六位，优化器走第一步时，同一个 logit 的变化量却不同。两版代码只差一次 `detach()`。
+
+先别看算法名，问三个问题：**谁采的数据？靠什么区分动作？哪些量还在接收梯度？** 本附录给出两条核查路径：追踪每个 token 的分数函数系数，再用小词表核对 KL 梯度。
+
+## 2. 一图看懂与直觉推导
+
+![图 14：前向与反向 KL 的拟合倾向，以及固定采样权重时三种估计量的梯度](../../../assets/figures/fig14_kl_divergences.svg)
+
+先看上排，策略 $p$ 正在拟合冻结的目标 $q$。再看下表的最后一行：数值一栏说的是反向 KL，梯度一栏却指向前向 KL。要解开这个矛盾，先练习追踪一个 token 在损失里乘了哪些系数。
 
 ```mermaid
 flowchart LR
@@ -18,6 +33,13 @@ flowchart LR
 ```
 
 设两条回复长度为 2 和 8，优势相同、比率为 1、裁剪门都开启。按回复平均时，短回复每个 token 权重为 $1/4$，长回复为 $1/16$。按 token 平均则全部为 $1/10$。即使奖励一点没变，短长回复的单 token 相对权重已经从四倍变成一倍。这里比较的是系数，不是梯度范数。
+
+| 归约方式 | 短答每个 token | 长答每个 token | 短答、长答各占总权重 |
+|---|---:|---:|---:|
+| 先按回复平均 | 1/4 | 1/16 | 50%、50% |
+| 合并有效 token | 1/10 | 1/10 | 20%、80% |
+
+把每列的单词元权重乘回长度，检查两条回答的总权重之和是否为 1。接下来读算法表时，先找分母，再看哪一项随参数变化。
 
 ### 十二种 Actor 更新一览
 
@@ -36,7 +58,7 @@ flowchart LR
 | OPD | 学生前缀，$\log\pi_{\mathrm{teacher}}-\log\pi_\theta$ | 新鲜或裁剪后的学生权重 | token 规则；隐式反向 KL |
 | MT-GRPO / MT-GSPO | 整局优势跨轮共享 | 掩码后按 token $r$ 或轮次 $s_{i,k}$ 加权归约 | token 或轮次；可选 $k_3$ |
 | Tree-GRPO | 分支 $v_b$ 对父节点 $u$：$\hat{V}(v_b)-\hat{V}(u)$ | 掩码后按分支 token 比率加权归约 | token 或轮次；可选 $k_3$ |
-| GiGPO | 独立轨迹重访，$\hat{A}_ {i}^{\mathrm{ep}}+\omega\hat{A}_{i,k}^{\mathrm{step}}$ | 掩码后按 token 比率加权归约 | token 或轮次；可选 $k_3$ |
+| GiGPO | 独立轨迹重访，$\hat{A}_{i}^{\mathrm{ep}}+\omega\hat{A}_{i,k}^{\mathrm{step}}$ | 掩码后按 token 比率加权归约 | token 或轮次；可选 $k_3$ |
 
 | 选择 | 得到什么 | 优先检查 |
 |---|---|---|
@@ -47,7 +69,7 @@ flowchart LR
 | OPD 与多轮结果信用 | 稠密 token 区分，或直接任务结果 | 教师差值噪声与无关轮次一起受奖 |
 | Tree-GRPO 与 GiGPO | 可控分叉，或无需显式分叉 | 父基线包含自身导致收缩，或等价状态重访稀少 |
 
-## 3. 核心数学与算法
+## 3. 核心数学与算法拆解
 
 ### A. 从目标到 Score-Function Estimator
 
@@ -55,7 +77,7 @@ flowchart LR
 
 ```math
 \hat{g}(\theta)=\sum_{i=1}^G\sum_{t=1}^{|z_i|}
-m_{i,t}\thinspace w_{i,t}(\theta)\thinspace\hat{A}_ {i,t}\thinspace g_{i,t}.
+m_{i,t}\thinspace w_{i,t}(\theta)\thinspace\hat{A}_{i,t}\thinspace g_{i,t}.
 ```
 
 这**已经是梯度**，不含评论家损失、独立正则项和全词表蒸馏。助手动作取 $m=1$，提示与工具输出取零。屏蔽的是分数函数项，不是上下文。要用梯度下降局部复现此方向，可以写 $-\sum m\thinspace\mathrm{sg}[w\hat{A}]\log\pi_\theta$，其中 $\mathrm{sg}$ 表示 Stop-Gradient。不要在推导 PPO 梯度前就把原目标中的活比率截断梯度。
@@ -64,7 +86,7 @@ m_{i,t}\thinspace w_{i,t}(\theta)\thinspace\hat{A}_ {i,t}\thinspace g_{i,t}.
 
 ```math
 \delta_t=R_t+\gamma V_\phi(s_{t+1})-V_\phi(s_t),\qquad
-\hat{A}_ {t}=\sum_{j\ge0}(\gamma\lambda)^j\delta_{t+j}.
+\hat{A}_{t}=\sum_{j\ge0}(\gamma\lambda)^j\delta_{t+j}.
 ```
 
 当 $\lambda=1$ 且真实终止时自举值为零，中间价值项相消，剩下回报减基线。较小的 $\lambda$ 会留下中间估值误差。独立同题采样时，恒有 $D_i=\frac{G-1}{G}(R_i-\bar{R}_{-i})$。固定 $G$，包含自身的中心化相对留一法只引入常数收缩；再除以组标准差就引入了**依赖样本**的缩放。
@@ -124,7 +146,7 @@ L_{\mathrm{reward}}=-\sum_y\mathrm{sg}[p(y)]\mathrm{sg}[-d(y)]\log p(y),
 
 它的标量不必等于 $B$。取 $p=(0.8,0.2)$、$q=(0.5,0.5)$，第一个 logit 的前向梯度为 $p_1-q_1=0.3$，反向梯度为 $0.8\cdot0.2\log4\approx0.222$。固定样本直接加 $k_3$ 得前者，奖励塑形得后者。
 
-## 4. 常见陷阱与工程洞察
+## 4. 工程实战与常见踩坑
 
 > [!WARNING]
 > 旧样本把外层 $p$ 换成了行为分布。此时不能照搬 $\mathbb{E}_p g=0$，也不能直接把 $p$ 与 $q/p$ 约掉。裁剪后的动作比率无法恢复完整前缀分布。实际 KL 和分符号裁剪率要分开测。
@@ -135,26 +157,57 @@ L_{\mathrm{reward}}=-\sum_y\mathrm{sg}[p(y)]\mathrm{sg}[-d(y)]\log p(y),
 > [!NOTE]
 > 前向 KL 无法凭空补出缺失的示范。无正则 RLVR 优化的是期望奖励，不是模仿教师。裁剪门关闭只会挡住一个局部项，其他 token 仍能改变共享参数。
 
-## 5. 动手练习与自测
+## 5. 动手实现与互动自测
 
-回顾练习12 · [12_kl_gradients.py](../../../exercises/12_kl_gradients.py) · [测试](../../../tests/test_12_kl_gradients.py) · [参考实现](../../../reference/12_kl_gradients.py)
+回顾练习 12 · [12_kl_gradients.py](../../../exercises/12_kl_gradients.py) · [测试](../../../tests/test_12_kl_gradients.py) · [参考实现](../../../reference/12_kl_gradients.py)
+
+### 练习 12：把数值与梯度分开验算
+
+用有限、适中的 `[B,V]` logits 枚举所有 token。用 log-softmax，先沿词表求和，再对批次取平均。`kl_objectives(logits, reference)` 按前向、反向、采样 $k_3$ 的顺序返回。参考策略始终冻结；第三项只 detach 采样概率，不要切断 $u$ 内的 $p$。这里不需要蒙特卡洛采样。
+
+在 `reward_kl_surrogate(logits, reference)` 中同时冻结采样权重与奖励，仅最后的对数概率保留梯度。用新计算图和 `torch.autograd.grad` 核对三组等式：$k_3$ 值对反向、$k_3$ 梯度对前向、奖励损失梯度对反向。记得用不同的分布；分布相等时所有梯度都为零，错误实现也可能看似正确。
+
+两个参数都传未归一化的 logits。如果从概率出发，先取对数。`reward_kl_surrogate` 同样先对词表求和再取批均值，返回单个标量。即便输入 `reference` 开启了求导，也应检查它没有收到梯度。
 
 ```bash
 POSTTRAINLAB_TARGET=exercises bash run-test 12
 POSTTRAINLAB_TARGET=reference bash run-test 12
 ```
 
-用有限、适中的 `[B,V]` logits 枚举所有 token。用 log-softmax，先沿词表求和，再对批次取平均。`kl_objectives` 按前向、反向、采样 $k_3$ 的顺序返回。参考策略始终冻结；第三项只 detach 采样概率，不要切断 $u$ 内的 $p$。这里不需要蒙特卡洛采样。
-
-在 `reward_kl_surrogate` 中同时冻结采样权重与奖励，仅最后的对数概率保留梯度。用新计算图和 `torch.autograd.grad` 核对三组等式：$k_3$ 值对反向、$k_3$ 梯度对前向、奖励损失梯度对反向。记得用不同的分布；分布相等时所有梯度都为零，错误实现也可能看似正确。
+### 自测
 
 1. 当 $r=0.6$、$A\gt 0$、边界为 $[0.8,1.2]$ 时，为什么 PPO 仍更新这个 token？CISPO 用多大权重？
+
+<details>
+<summary>查看答案</summary>
+
+正优势希望提高动作概率。比率 0.6 位于下界外，未裁剪项更小，PPO 仍用 0.6 乘优势。CISPO 则用脱图的下界权重 0.8 乘优势。
+
+</details>
+
 2. 为什么每次扰动都重算采样权重的有限差分会与 detach 后的 $k_3$ 自动微分不一致？扰动时应固定哪些数值？
 
-## 6. 延伸阅读与导航
+<details>
+<summary>查看答案</summary>
+
+每次都重算外层概率，相当于对完整的反向 KL 求导。应在扰动前保存外层采样权重和参考分布，扰动时只重算统计量内部的当前概率。检验奖励代理损失时还要固定奖励。
+
+</details>
+
+## 6. 本章小结与延伸阅读
+
+- 先确认采样分布和动作掩码，再把优势、归约、比率和裁剪逐项代入。
+- PPO 可能关闭局部梯度，CISPO 限制权重，GSPO 让整条回答共享裁剪决策。
+- 固定前缀、新鲜采样且冻结采样权重时，第三种估计量的期望值对应反向 KL，平均梯度对应前向 KL。
+
+再看第 28 章：验证后的教师分布若固定，学生做最大似然时，究竟是谁在给每个样本加权？
+
+**延伸阅读**
 
 [GAE](https://arxiv.org/abs/1506.02438) · [PPO](https://arxiv.org/abs/1707.06347) · [DeepSeekMath](https://arxiv.org/abs/2402.03300) · [DAPO](https://arxiv.org/abs/2503.14476) · [GSPO](https://arxiv.org/abs/2507.18071) · [GiGPO](https://arxiv.org/abs/2505.10978) · [Approximating KL Divergence](https://joschu.net/blog/kl-approx.html)
 
-[ALGORITHMS.md](../../../ALGORITHMS.md)
+[算法索引](../../../ALGORITHMS.md)
 
-[上一章: 29](../part4-rsi/ch29_rsi_grounding_limits.md) · [下一篇: 教程目录](../README.md)
+---
+
+[上一章: 29](../part4-rsi/ch29_rsi_grounding_limits.md) · [教程目录](../README.md) · [仓库主页](../../../README.md)

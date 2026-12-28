@@ -2,67 +2,40 @@ import unittest
 
 import torch
 
-from _causal import TinyLM, check_replay
 
 from _target import load
 
-step = load("32_agentic_step").agentic_step
-
-
 class EpisodeTests(unittest.TestCase):
-    def reset(self):
-        self.actions = []
-        return 2
-
-    def step(self, action):
-        self.actions.append(action)
-        if len(self.actions) == 1:
-            return 1, 1., False, False
-        return 0, 4., False, True
-
-    def test_action_only_gradient_and_truncation(self):
-        actor = torch.nn.Embedding(3, 3)
-        actor.weight.data.zero_()
-        opt = torch.optim.SGD(actor.parameters(), lr=1.)
-        history, returns, loss = step(actor, opt, self, torch.Generator().manual_seed(3),
-                                      max_turns=4, gamma=.5)
-        a, b = self.actions
-        self.assertEqual(history.tolist(), [[2, a, 1, b, 0]])
-        torch.testing.assert_close(returns, torch.tensor([3., 4.]))
-        torch.testing.assert_close(loss, 7 * torch.tensor(3.).log())
-        expected = torch.zeros_like(actor.weight)
-        expected[2] = -1.
-        expected[2, a] += 3.
-        expected[1] = -4/3
-        expected[1, b] += 4.
-        torch.testing.assert_close(actor.weight, expected)
-        self.assertFalse(loss.requires_grad)
-
-    def test_replay_preserves_observations(self):
-        actor = TinyLM()
-        opt = torch.optim.AdamW(actor.parameters(), lr=.01)
-        history, returns, loss = step(actor, opt, self, torch.Generator().manual_seed(7),
-                                      max_turns=4)
-        check_replay(self, actor, history, 1)
-        for t, (grad, prefix, _) in enumerate(actor.calls[:2]):
-            self.assertFalse(grad)
-            torch.testing.assert_close(prefix, history[:, :2*t+1])
-        logits = actor.calls[-1][2][0, :4:2]
-        expected = torch.nn.functional.cross_entropy(logits, history[0, 1::2], reduction='none')
-        torch.testing.assert_close(loss, expected @ returns)
-
-    def test_budget_stops_before_second_turn(self):
-        model = TinyLM()
-        opt = torch.optim.AdamW(model.parameters())
-        history, returns, _ = step(model, opt, self, torch.Generator().manual_seed(2), max_turns=1)
-        self.assertEqual(history.shape, (1, 3))
-        self.assertEqual(returns.tolist(), [1.])
-        self.assertEqual(len(self.actions), 1)
-
     def test_invalid_budget(self):
-        actor = TinyLM()
         with self.assertRaises(ValueError):
-            step(actor, torch.optim.SGD(actor.parameters(), lr=.1), self, torch.Generator(), max_turns=0)
+            load("32_agentic_step").agentic_batch_step(
+                None, None, [], None, torch.Generator(), max_turns=0, max_action_tokens=1)
+
+    def test_only_actions_receive_gradient_and_turns_share_credit(self):
+        from _causal import TokenLM
+
+        actor = TokenLM(5, 5)
+        actor.weight.data.zero_()
+        opt = torch.optim.SGD(actor.parameters(), lr=.1)
+
+        def collect(envs, policy, max_turns):
+            turns = torch.tensor([[-1, 0, 0, -1, -1, 1, -1]])
+            return dict(input_ids=torch.tensor([[4, 1, 0, 2, 3, 0, 2]]),
+                        attention_mask=torch.ones_like(turns, dtype=torch.bool),
+                        turn_ids=turns, action_mask=turns.ge(0),
+                        rewards=torch.tensor([[1., 4.]]), turn_mask=torch.tensor([[True, True]]),
+                        terminated=torch.tensor([True]), truncated=torch.tensor([False]))
+
+        _, returns, loss = load("32_agentic_step").agentic_batch_step(
+            actor, opt, [None], collect, torch.Generator(), max_turns=2,
+            max_action_tokens=3, gamma=.5, bootstrap=lambda _: self.fail("terminal"))
+        self.assertEqual(returns.tolist(), [[3., 4.]])
+        torch.testing.assert_close(loss, 10 * torch.tensor(5.).log())
+        expected = torch.zeros_like(actor.weight)
+        for context, target, credit in ((4, 1, 3.), (1, 0, 3.), (3, 0, 4.)):
+            expected[context] = credit / 5
+            expected[context, target] -= credit
+        torch.testing.assert_close(actor.weight.grad, expected)
 
     def test_span_credit_and_truncated_bootstrap(self):
         from _causal import CachedLM

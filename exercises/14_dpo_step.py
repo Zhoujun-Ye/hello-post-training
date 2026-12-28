@@ -14,7 +14,7 @@ import torch
 import torch.nn.functional as F
 
 
-def dpo_step(actor, reference, optimizer, ids, mask, *, beta=.1, ref_scores=None):
+def dpo_step(actor, optimizer, ids, mask, *, ref_scores, beta=.1):
     """对已记录的回答对执行一次 DPO 更新。Take one DPO step on recorded pairs.
 
     公式与步骤 / Formula & Steps
@@ -30,9 +30,8 @@ def dpo_step(actor, reference, optimizer, ids, mask, *, beta=.1, ref_scores=None
 
     参数与形状 / Args & Shapes
         ids, mask (bool): [B,2,L]，优选在前、拒选在后。Chosen first, rejected second.
-        actor, reference：因果模型 / causal models returning logits [batch,L,V].
-        ref_scores: 可选 [B,2] 缓存，传入时不调用参考模型（可为 None）。
-        Prefer detached cached scores over a reference forward. Require exact [B,2] alignment.
+        actor: 因果模型 / causal model returning logits [batch,L,V].
+        ref_scores: 必填冻结缓存 / required cached [B,2] scores from cache_reference_scores.
         beta：偏好差的缩放系数。Scale the margin comparison.
 
     返回 / Returns
