@@ -177,7 +177,7 @@ POSTTRAINLAB_TARGET=reference bash run-test
 | <a name="ch-15"></a>[15 数据筛选与课程学习](docs/zh/part2-post-training/ch15_data_curriculum.md) | 混合组概率、全对/全错样本过滤与难度课程调度 | 参见[练习 19](#ex-19) | |
 | <a name="ch-16"></a>[16 奖励设计与验证器](docs/zh/part2-post-training/ch16_rewards_verifiers.md) | 奖励模型训练、Goodhart 过优化与规则验证器误报审计 | <a name="ex-27"></a>[27. 奖励模型与偏差](exercises/27_reward_model.py) | [测试](tests/test_27_reward_model.py) · [解答](reference/27_reward_model.py) |
 |  | | <a name="ex-28"></a>[28. 奖励模型训练步](exercises/28_reward_model_step.py) | [测试](tests/test_28_reward_model_step.py) · [解答](reference/28_reward_model_step.py) |
-| <a name="ch-17"></a>[17 Rollout 引擎与异步 RL](docs/zh/part2-post-training/ch17_rl_systems_infra.md) | 推理—训练引擎数值差异、策略滞后与双重比率校正 | <a name="ex-29"></a>[29. 截断重要性采样](exercises/29_rollout_correction.py) | [测试](tests/test_29_rollout_correction.py) · [解答](reference/29_rollout_correction.py) |
+| <a name="ch-17"></a>[17 Rollout 引擎与异步 RL](docs/zh/part2-post-training/ch17_rl_systems_infra.md) | 显存与吞吐估算、HybridEngine 与异步架构、权重重排、训推不一致与双段 PPO/TIS 校正 | <a name="ex-29"></a>[29. 截断重要性采样](exercises/29_rollout_correction.py) | [测试](tests/test_29_rollout_correction.py) · [解答](reference/29_rollout_correction.py) |
 |  | | <a name="ex-30"></a>[30. 策略滞后与校正](exercises/30_off_policy.py) | [测试](tests/test_30_off_policy.py) · [解答](reference/30_off_policy.py) |
 
 <a name="agentic-rl"></a>
