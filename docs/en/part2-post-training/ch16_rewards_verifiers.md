@@ -183,7 +183,7 @@ Start with newly high-scoring outputs from the current policy that pass training
 - With KL regularization, relative overvaluation changes the odds exponentially.
 - Preference models learn gaps and verifiers check rules. Both need independent evidence.
 
-Better checks may take longer. While a program waits for tests, the learner has already updated three times. Can we still use that answer? Chapter 17 follows it through the queue.
+Better checks may take longer. While a program waits for tests, the learner has already updated three times. Can we still use that answer? Chapters 17.1 through 17.3 follow it from generation through the queue to the update.
 
 **Further reading**
 
@@ -191,4 +191,4 @@ Better checks may take longer. While a program waits for tests, the learner has 
 
 ---
 
-[Previous: 15](ch15_data_curriculum.md) · [Tutorial Index](../README.md) · [Next: 17](ch17_rl_systems_infra.md)
+[Previous: 15](ch15_data_curriculum.md) · [Tutorial Index](../README.md) · [Next: 17.1](ch17_rl_systems_infra.md)

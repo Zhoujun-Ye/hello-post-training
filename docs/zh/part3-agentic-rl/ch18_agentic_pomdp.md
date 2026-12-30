@@ -7,7 +7,7 @@
 >
 > **学习目标**：用贝叶斯更新解释查询价值，从轨迹概率推出动作掩码。
 >
-> **先修与练习**：第 2、3、17 章；练习 31a、31b。
+> **先修与练习**：第 2、3、17.1 至 17.3 章；练习 31a、31b。
 >
 > **预计用时**：35 分钟。
 
@@ -215,4 +215,4 @@ POSTTRAINLAB_TARGET=exercises bash run-test 31
 
 ---
 
-[上一章 · 17](../part2-post-training/ch17_rl_systems_infra.md) · [教程目录](../README.md) · [下一章 · 19](ch19_agentic_environments.md)
+[上一章 · 17.3](../part2-post-training/ch17c_rl_mismatch_sandboxes.md) · [教程目录](../README.md) · [下一章 · 19](ch19_agentic_environments.md)

@@ -53,7 +53,9 @@
 | [14 多教师蒸馏（MOPD）](part2-post-training/ch14_mopd.md) | 教师路由与分布聚合 | [参见 25](#exercise-25) |
 | [15 数据筛选与课程学习](part2-post-training/ch15_data_curriculum.md) | 采样难度与组内奖励差异 | [参见 19](#exercise-19) |
 | [16 奖励设计与验证器](part2-post-training/ch16_rewards_verifiers.md) | 奖励模型偏差与验证器误报 | <a name="exercise-27"></a>[27](../../exercises/27_reward_model.py) · <a name="exercise-28"></a>[28](../../exercises/28_reward_model_step.py) |
-| [17 Rollout 引擎与异步 RL](part2-post-training/ch17_rl_systems_infra.md) | 缓存、策略滞后与采样概率校正 | <a name="exercise-29"></a>[29](../../exercises/29_rollout_correction.py) · <a name="exercise-30"></a>[30](../../exercises/30_off_policy.py) |
+| [17.1 RL Infra（上）：显存与 Rollout 引擎](part2-post-training/ch17_rl_systems_infra.md) | 显存预算、前缀复用、长尾推理与序列打包 | |
+| [17.2 RL Infra（中）：分布式并行与异步 RL](part2-post-training/ch17b_rl_parallel_async.md) | 五种并行方式、权重重排、队列反压与版本滞后 | |
+| [17.3 RL Infra（下）：训推不一致与沙箱](part2-post-training/ch17c_rl_mismatch_sandboxes.md) | 离策略校正、TIS 加权 PPO 与沙箱故障归因 | <a name="exercise-29"></a>[29](../../exercises/29_rollout_correction.py) · <a name="exercise-30"></a>[30](../../exercises/30_off_policy.py) |
 
 <a name="agents"></a>
 

@@ -53,7 +53,9 @@ Chapters and exercises have separate numbering. For example, Chapter 03 covers e
 | [14 Multi-Teacher Distillation (MOPD)](part2-post-training/ch14_mopd.md) | Teacher routing and distribution aggregation | [See 25](#exercise-25) |
 | [15 Data Curation and Curriculum Learning](part2-post-training/ch15_data_curriculum.md) | Prompt difficulty and within-group reward variation | [See 19](#exercise-19) |
 | [16 Reward Design and Verifiers](part2-post-training/ch16_rewards_verifiers.md) | Reward model bias and verifier false positives | <a name="exercise-27"></a>[27](../../exercises/27_reward_model.py) · <a name="exercise-28"></a>[28](../../exercises/28_reward_model_step.py) |
-| [17 Rollout Engines and Async RL](part2-post-training/ch17_rl_systems_infra.md) | Caching, policy lag, and sampling probability corrections | <a name="exercise-29"></a>[29](../../exercises/29_rollout_correction.py) · <a name="exercise-30"></a>[30](../../exercises/30_off_policy.py) |
+| [17.1 RL Infra I: Memory and Rollout Engines](part2-post-training/ch17_rl_systems_infra.md) | Memory budgets, prefix reuse, long-tail decoding and sequence packing | |
+| [17.2 RL Infra II: Parallelism and Async RL](part2-post-training/ch17b_rl_parallel_async.md) | Five parallelism axes, weight resharding, backpressure and version lag | |
+| [17.3 RL Infra III: Mismatch and Sandboxes](part2-post-training/ch17c_rl_mismatch_sandboxes.md) | Off-policy correction, TIS-weighted PPO and sandbox fault attribution | <a name="exercise-29"></a>[29](../../exercises/29_rollout_correction.py) · <a name="exercise-30"></a>[30](../../exercises/30_off_policy.py) |
 
 <a name="agents"></a>
 

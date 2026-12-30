@@ -25,6 +25,8 @@ CANONICAL_CHAPTERS = (
     "part2-post-training/ch15_data_curriculum.md",
     "part2-post-training/ch16_rewards_verifiers.md",
     "part2-post-training/ch17_rl_systems_infra.md",
+    "part2-post-training/ch17b_rl_parallel_async.md",
+    "part2-post-training/ch17c_rl_mismatch_sandboxes.md",
     "part3-agentic-rl/ch18_agentic_pomdp.md",
     "part3-agentic-rl/ch19_agentic_environments.md",
     "part3-agentic-rl/ch20_agentic_selfplay_worldmodels.md",

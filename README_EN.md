@@ -10,7 +10,7 @@
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-365A87)
 ![PyTorch 2.7.1](https://img.shields.io/badge/PyTorch-2.7.1-EE4C2C)
 ![CPU-Only](https://img.shields.io/badge/CPU--Only-16796A)
-![29 Chapters + Appendix](https://img.shields.io/badge/29_Chapters_%2B_Appendix-365A87)
+![31 Chapters + Appendix](https://img.shields.io/badge/31_Chapters_%2B_Appendix-365A87)
 ![38 Exercises](https://img.shields.io/badge/38_Exercises-365A87)
 ![Bilingual ZH/EN](https://img.shields.io/badge/Bilingual-ZH%2FEN-365A87)
 
@@ -18,7 +18,7 @@
 
 </div>
 
-Hello Post-Training pairs a bilingual textbook in Chinese and English with a PyTorch lab that runs entirely on CPU. The course covers reinforcement learning foundations, LLM post-training (SFT, PPO, DPO, GRPO, DAPO, GSPO, CISPO, OPD), Agentic RL (POMDPs, observation masking, Tree-GRPO, GiGPO, VAPO), and recursive self-improvement. The textbook includes 29 chapters, Appendix A, and 15 original vector figures; the lab provides 38 runnable exercises backed by 212 unit tests.
+Hello Post-Training pairs a bilingual textbook in Chinese and English with a PyTorch lab that runs entirely on CPU. The course covers reinforcement learning foundations, LLM post-training (SFT, PPO, DPO, GRPO, DAPO, GSPO, CISPO, OPD), Agentic RL (POMDPs, observation masking, Tree-GRPO, GiGPO, VAPO), and recursive self-improvement. The textbook includes 31 chapters, Appendix A, and 15 original vector figures; the lab provides 38 runnable exercises backed by 212 unit tests.
 
 <a name="tracks"></a>
 
@@ -177,7 +177,9 @@ The [examples](examples/README.md) use the reference solutions by default. For t
 | <a name="ch-15"></a>[15 Data Curation and Curriculum Learning](docs/en/part2-post-training/ch15_data_curriculum.md) | Mixed-group probability, zero-variance filtering, and curriculum scheduling | See [Exercise 19](#ex-19) | |
 | <a name="ch-16"></a>[16 Reward Design and Verifiers](docs/en/part2-post-training/ch16_rewards_verifiers.md) | Reward modeling, Goodhart over-optimization, and verifier false-positive audits | <a name="ex-27"></a>[27. Reward Models and Bias](exercises/27_reward_model.py) | [Tests](tests/test_27_reward_model.py) · [Solution](reference/27_reward_model.py) |
 |  | | <a name="ex-28"></a>[28. Reward Model Step](exercises/28_reward_model_step.py) | [Tests](tests/test_28_reward_model_step.py) · [Solution](reference/28_reward_model_step.py) |
-| <a name="ch-17"></a>[17 Rollout Engines and Async RL](docs/en/part2-post-training/ch17_rl_systems_infra.md) | Memory and throughput budgets, HybridEngine and async RL, weight resharding, training-inference mismatch and two-stage PPO/TIS correction | <a name="ex-29"></a>[29. Truncated Importance Sampling](exercises/29_rollout_correction.py) | [Tests](tests/test_29_rollout_correction.py) · [Solution](reference/29_rollout_correction.py) |
+| <a name="ch-17"></a><a name="ch-17-1"></a>[17.1 RL Infra I: Memory and Rollout Engines](docs/en/part2-post-training/ch17_rl_systems_infra.md) | Memory budgets, prefix reuse, long-tail decoding and sequence packing | | |
+| <a name="ch-17-2"></a>[17.2 RL Infra II: Parallelism and Async RL](docs/en/part2-post-training/ch17b_rl_parallel_async.md) | Five parallelism axes, weight resharding, backpressure and version lag | | |
+| <a name="ch-17-3"></a>[17.3 RL Infra III: Mismatch and Sandboxes](docs/en/part2-post-training/ch17c_rl_mismatch_sandboxes.md) | Off-policy correction, TIS-weighted PPO and sandbox fault attribution | <a name="ex-29"></a>[29. Truncated Importance Sampling](exercises/29_rollout_correction.py) | [Tests](tests/test_29_rollout_correction.py) · [Solution](reference/29_rollout_correction.py) |
 |  | | <a name="ex-30"></a>[30. Policy Lag and Correction](exercises/30_off_policy.py) | [Tests](tests/test_30_off_policy.py) · [Solution](reference/30_off_policy.py) |
 
 <a name="agentic-rl"></a>

@@ -120,7 +120,7 @@ Split a mini-batch into two micro-batches with 2 and 8 valid actions. If their m
 > When the policies match and the interval contains 1, the first policy gradients agree, not necessarily the loss values. Later steps can keep moving the probability. The cap bounds neither the actual ratio nor the full gradient norm.
 
 > [!TIP]
-> Ask which policies are compared and what is clipped. DAPO widens PPO's upper tolerance; GSPO clips a length-normalized sequence ratio; CISPO freezes a current-to-old weight. Chapter 17's TIS corrects a different pair: training and inference engines at the same snapshot.
+> Ask which policies are compared and what is clipped. DAPO widens PPO's upper tolerance; GSPO clips a length-normalized sequence ratio; CISPO freezes a current-to-old weight. TIS in [Chapter 17.3](ch17c_rl_mismatch_sandboxes.md) corrects a different pair: training and inference engines at the same snapshot.
 
 ## 5. Hands-On Exercises & Self-Check
 

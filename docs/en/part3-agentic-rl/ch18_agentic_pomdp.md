@@ -7,7 +7,7 @@
 >
 > **Learning Goals**: Use a belief update to value a query and derive the action mask from the trajectory probability.
 >
-> **Prerequisites & Exercises**: Chapters 2, 3 and 17; Exercises 31a and 31b.
+> **Prerequisites & Exercises**: Chapters 2, 3 and 17.1 through 17.3; Exercises 31a and 31b.
 >
 > **Est. Time**: 35 minutes.
 
@@ -215,4 +215,4 @@ Chapter 19 examines a separate requirement for valid credit assignment: the veri
 
 ---
 
-[Previous · 17](../part2-post-training/ch17_rl_systems_infra.md) · [Tutorial Index](../README.md) · [Next · 19](ch19_agentic_environments.md)
+[Previous · 17.3](../part2-post-training/ch17c_rl_mismatch_sandboxes.md) · [Tutorial Index](../README.md) · [Next · 19](ch19_agentic_environments.md)

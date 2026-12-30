@@ -10,7 +10,7 @@
 ![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-365A87)
 ![PyTorch 2.7.1](https://img.shields.io/badge/PyTorch-2.7.1-EE4C2C)
 ![CPU-Only](https://img.shields.io/badge/CPU--Only-16796A)
-![29 Chapters + Appendix](https://img.shields.io/badge/29_Chapters_%2B_Appendix-365A87)
+![31 Chapters + Appendix](https://img.shields.io/badge/31_Chapters_%2B_Appendix-365A87)
 ![38 Exercises](https://img.shields.io/badge/38_Exercises-365A87)
 ![Bilingual ZH/EN](https://img.shields.io/badge/Bilingual-ZH%2FEN-365A87)
 
@@ -18,7 +18,7 @@
 
 </div>
 
-Hello Post-Training 是一部中英双语教材，配套的 PyTorch 实验全部在 CPU 上运行。课程从强化学习基础讲起，依次介绍大模型后训练（SFT、PPO、DPO、GRPO、DAPO、GSPO、CISPO、OPD）、Agentic RL（POMDP、观测掩码、Tree-GRPO、GiGPO、VAPO）和递归自我改进。全书共 29 章及附录 A，含 15 幅原创矢量图，配有 38 道可运行的编程练习和 212 项单元测试。
+Hello Post-Training 是一部中英双语教材，配套的 PyTorch 实验全部在 CPU 上运行。课程从强化学习基础讲起，依次介绍大模型后训练（SFT、PPO、DPO、GRPO、DAPO、GSPO、CISPO、OPD）、Agentic RL（POMDP、观测掩码、Tree-GRPO、GiGPO、VAPO）和递归自我改进。全书共 31 章及附录 A，含 15 幅原创矢量图，配有 38 道可运行的编程练习和 212 项单元测试。
 
 <a name="tracks"></a>
 
@@ -177,7 +177,9 @@ POSTTRAINLAB_TARGET=reference bash run-test
 | <a name="ch-15"></a>[15 数据筛选与课程学习](docs/zh/part2-post-training/ch15_data_curriculum.md) | 混合组概率、全对/全错样本过滤与难度课程调度 | 参见[练习 19](#ex-19) | |
 | <a name="ch-16"></a>[16 奖励设计与验证器](docs/zh/part2-post-training/ch16_rewards_verifiers.md) | 奖励模型训练、Goodhart 过优化与规则验证器误报审计 | <a name="ex-27"></a>[27. 奖励模型与偏差](exercises/27_reward_model.py) | [测试](tests/test_27_reward_model.py) · [解答](reference/27_reward_model.py) |
 |  | | <a name="ex-28"></a>[28. 奖励模型训练步](exercises/28_reward_model_step.py) | [测试](tests/test_28_reward_model_step.py) · [解答](reference/28_reward_model_step.py) |
-| <a name="ch-17"></a>[17 Rollout 引擎与异步 RL](docs/zh/part2-post-training/ch17_rl_systems_infra.md) | 显存与吞吐估算、HybridEngine 与异步架构、权重重排、训推不一致与双段 PPO/TIS 校正 | <a name="ex-29"></a>[29. 截断重要性采样](exercises/29_rollout_correction.py) | [测试](tests/test_29_rollout_correction.py) · [解答](reference/29_rollout_correction.py) |
+| <a name="ch-17"></a><a name="ch-17-1"></a>[17.1 RL Infra（上）：显存与 Rollout 引擎](docs/zh/part2-post-training/ch17_rl_systems_infra.md) | 显存预算、前缀复用、长尾推理与序列打包 | | |
+| <a name="ch-17-2"></a>[17.2 RL Infra（中）：分布式并行与异步 RL](docs/zh/part2-post-training/ch17b_rl_parallel_async.md) | 五种并行方式、权重重排、队列反压与版本滞后 | | |
+| <a name="ch-17-3"></a>[17.3 RL Infra（下）：训推不一致与沙箱](docs/zh/part2-post-training/ch17c_rl_mismatch_sandboxes.md) | 离策略校正、TIS 加权 PPO 与沙箱故障归因 | <a name="ex-29"></a>[29. 截断重要性采样](exercises/29_rollout_correction.py) | [测试](tests/test_29_rollout_correction.py) · [解答](reference/29_rollout_correction.py) |
 |  | | <a name="ex-30"></a>[30. 策略滞后与校正](exercises/30_off_policy.py) | [测试](tests/test_30_off_policy.py) · [解答](reference/30_off_policy.py) |
 
 <a name="agentic-rl"></a>

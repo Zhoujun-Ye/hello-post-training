@@ -183,7 +183,7 @@ POSTTRAINLAB_TARGET=exercises bash run-test 28
 - KL 正则下，相对高估会以指数因子改变答案的相对概率。
 - 偏好模型学习分差，验证器检查规则，两者都需要独立证据。
 
-检查更严格，单次评分也可能更慢。假如程序还在等测试，训练器已经更新了三次，这份答案还能用吗？第 17 章沿着队列追踪它。
+检查更严格，单次评分也可能更慢。假如程序还在等测试，训练器已经更新了三次，这份答案还能用吗？第 17.1 至 17.3 章沿着生成、排队和更新的过程追踪它。
 
 **延伸阅读**
 
@@ -191,4 +191,4 @@ POSTTRAINLAB_TARGET=exercises bash run-test 28
 
 ---
 
-[上一章: 15](ch15_data_curriculum.md) · [教程目录](../README.md) · [下一章: 17](ch17_rl_systems_infra.md)
+[上一章: 15](ch15_data_curriculum.md) · [教程目录](../README.md) · [下一章: 17.1](ch17_rl_systems_infra.md)
