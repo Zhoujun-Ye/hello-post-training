@@ -18,7 +18,7 @@ import torch
 from torch import Generator, Tensor, nn
 from torch.optim import Optimizer
 
-from ._rollout import generate, optimize, replay, score
+from exercises._rollout import generate, optimize, replay, score
 
 
 def ppo_step(actor: nn.Module, critic: nn.Module, reference: nn.Module | None, optimizer: Optimizer,
@@ -43,10 +43,7 @@ def ppo_step(actor: nn.Module, critic: nn.Module, reference: nn.Module | None, o
            Compute GAE backwards with discount gamma and trace decay lam. Freeze
            targets = old values + raw GAE. Center actor advantages over all valid
            tokens and divide by population std + 1e-8.
-        4. 每轮保留完整前缀，批量教师强制回放固定回答；每个 mini-batch 开始时清空梯度。
-           Each time, teacher-force the fixed prompt and response in one differentiable
-           batched forward per trainable model. Preserve full prefixes; never resample
-           or backpropagate through generation. Clear gradients once per mini-batch.
+        4. 每轮用 replay 重新计算策略和价值。 / Replay fixed responses without resampling.
         5. 对有效词元取均值，策略和价值共用 clip_eps，熵覆盖整个词表。
            策略取裁剪前后较小的收益，价值损失取裁剪前后较大平方误差的一半。
            Minimize clipped PPO policy loss + value_coef * clipped value loss
@@ -55,14 +52,18 @@ def ppo_step(actor: nn.Module, critic: nn.Module, reference: nn.Module | None, o
            around ratio 1 and around old values; take half the larger of the
            unclipped and clipped squared value errors.
 
-    生成与回放 / Generation and replay
-        attention_mask: 布尔左填充掩码 [B,P]，每行至少一个有效词元。回放拼接回答掩码。
-        Pass the left-padding mask extended with valid response positions as
-        attention_mask= to every full forward, sliced to the input width. Reject empty or gapped prompts.
-        先预填充，之后仅输入最新词元，按存活行同步缩减缓存。
-        Cached generation: prefill(ids, mask), then decode(last_ids [N,1], mask, cache)
-        return (next_logits [N,V], cache). Mask covers the whole prefix.
-        On shrinkage use select_cache(cache, local_indices) before decoding. Never cache replay.
+    已提供的工具 / Provided helpers (._rollout)
+        generate 处理左填充、缓存和 EOS；score 回放固定回答，返回可导的逐词元 log-prob。
+        Pass a left-padding bool attention_mask [B,P] to generate and score.
+        generate includes EOS 0 and masks later padding. Use no_grad for frozen scores.
+        replay 返回原始输出，用于计算熵和价值。 / Use replay for logits and critic values.
+
+    分批更新 / Batched updates
+        只需定义 numerator(ix) 返回所选提示的可导损失之和，mass[i] 给出每条提示对分母的贡献。
+        Call optimize(optimizer, numerator, mass, epochs, mini_batch_size,
+        micro_batch_size, shuffle, generator). Both sizes count prompts and must be positive.
+        optimize handles shuffling, gradient accumulation and steps. Supply a scalar loss
+        sum per micro-batch and a per-prompt denominator vector; keep rollout statistics fixed.
 
     分批更新 / Batched updates
         mini_batch_size、micro_batch_size 均为必填正整数，以提示为单位。组不拆散，优势和旧概率固定。
@@ -76,10 +77,7 @@ def ppo_step(actor: nn.Module, critic: nn.Module, reference: nn.Module | None, o
         prompt_ids [B,P]：非空提示 / nonempty prompts.
         因果模型 / Causal outputs: actor and frozen reference logits [N,L,V] (N = current batch size),
         critic prefix values [B,L,1]. optimizer 同时更新 / owns actor and critic.
-        T = max_new_tokens. 每步按原顺序仅对未结束行前向并抽样，全结束即停。EOS 0 有效，其后补零且掩码为假。
-        Forward and sample only unfinished rows in original order. Stop when none remain.
-        Keep EOS 0; pad later positions to T with zeros and a false mask. Use
-        torch.multinomial(probs, 1, generator=generator).
+        T = max_new_tokens.
         仅调用一次 / Call verify(ids, mask) once for scores [B].
 
     返回 / Returns
@@ -91,7 +89,7 @@ def ppo_step(actor: nn.Module, critic: nn.Module, reference: nn.Module | None, o
     约束与边界 / Rules & Edge Cases
         beta=0 时跳过参考模型（可传 None），entropy_coef=0 时跳过熵计算。
         Skip reference (may be None) for beta=0 and skip entropy for entropy_coef=0.
-        独立实现，不导入前题答案。Implement from scratch without earlier solutions.
+        可直接调用已导入的工具。 / Use the supplied helpers.
         保留首个 EOS (0)，屏蔽后续词元；默认到达上限即终止，终止时自举值为零。
         Include the first EOS (0), mask padding. By default the horizon is
         terminal. All terminals, including EOS at the horizon, bootstrap from zero.

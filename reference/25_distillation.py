@@ -21,7 +21,8 @@ def opd_reverse_kl(student_logits, teacher_logits, mask, ids=None):
     公式与步骤 / Formula & Steps
         固定学生前缀，按 ids 取学生与教师对数概率 s、t。
         On fixed student prefixes, gather student and teacher log-probs s and t at sampled ids.
-        采样目标 / Sampled: mean_valid(exp(s - s.detach()) * (s - t).detach()).
+        采样值 / Sampled KL: mean_valid(s - t).
+        策略梯度代理损失 / REINFORCE loss: -mean_valid(s * (t - s).detach()).
         无 ids 时遍历词表。 / With ids=None, compute exact vocabulary KL:
         mean_valid(sum_v p_student(v) * (log p_student(v) - log p_teacher(v))).
 
@@ -36,7 +37,7 @@ def opd_reverse_kl(student_logits, teacher_logits, mask, ids=None):
         至少一个有效词元；冻结教师。 / Require at least one valid token and freeze the teacher.
 
     提示 / Hint
-        更新前比率为 1，但它提供梯度。 / The unit ratio supplies the score gradient before the update.
+        前向返回采样 KL，反向使用策略梯度。 / Return sampled KL with the REINFORCE gradient.
     """
     student_log_probs = student_logits[mask].float().log_softmax(dim=-1) # [N, V]
     teacher_log_probs = teacher_logits.detach()[mask].float().log_softmax(dim=-1) # [N, V]
@@ -47,14 +48,14 @@ def opd_reverse_kl(student_logits, teacher_logits, mask, ids=None):
         return kl_per_token.mean()
 
     sampled_ids = ids[mask].unsqueeze(-1) # [N, 1], N = number of valid tokens
-    new_log_probs = student_log_probs.gather(-1, sampled_ids).squeeze(-1) # [N]
-    target_log_probs = teacher_log_probs.gather(-1, sampled_ids).squeeze(-1) # [N]
+    student_logp = student_log_probs.gather(-1, sampled_ids).squeeze(-1)  # [N]
+    teacher_logp = teacher_log_probs.gather(-1, sampled_ids).squeeze(-1)  # [N]
 
-    # The ratio is one numerically, but only its numerator tracks gradients.
-    old_log_probs = new_log_probs.detach() # [N]
-    advantages = target_log_probs - old_log_probs # [N]
-    ratio = (new_log_probs - old_log_probs).exp() # [N]
-    return -(ratio * advantages).mean()
+    advantages = (teacher_logp - student_logp).detach()
+    sampled_kl = -advantages.mean()
+    policy_loss = -(student_logp * advantages).mean()
+    # The parenthesized term is zero in forward but carries the policy gradient.
+    return sampled_kl + (policy_loss - policy_loss.detach())
 
 
 @torch.no_grad()

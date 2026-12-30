@@ -5,14 +5,15 @@ Tutorial EN: ../docs/en/part4-rsi/ch28_rsi_search_distill_evolution.md
 
 import torch
 
-from ._rollout import generate, score
+from exercises._rollout import generate, score
 
 
 def sequence_distill_round(actor, optimizer, prompts, verify, generator, *, k, max_new_tokens,
                            attention_mask, train, heldout, evaluate):
     """自回归搜索和筛选式 SFT。 / Autoregressive search followed by verified SFT.
-    按练习 04 的生成规则对每题采 k 条，温度 1，EOS 0 有效。仅重放通过验证的回答。
-    Use 04 generation (left padding and cached decoding), prompts [N,P], attention_mask bool [N,P], positive k and T=max_new_tokens.
+    调用 generate(..., groups=k) 为每道训练题采样，温度 1。用 score 只回放通过验证的回答。
+    Use generate at temperature 1 with left-padded prompts [N,P], bool attention_mask [N,P],
+    positive k and T=max_new_tokens.
     Call verify(ids, mask) once under no_grad for bool [B,k]. Replay accepted sequences only.
     Mean response-token NLL per draw, then mean over passes per prompt, then over solved prompts.
     Keep duplicates. Skip gradient forward and step on no passes; loss then scalar zero.

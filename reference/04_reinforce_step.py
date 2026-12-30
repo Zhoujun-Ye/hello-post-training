@@ -16,7 +16,7 @@ import math
 
 import torch
 
-from ._rollout import generate, score
+from exercises._rollout import generate, score
 
 
 def reinforce_step(actor, optimizer, prompt_ids, verify, generator, *,
@@ -25,31 +25,21 @@ def reinforce_step(actor, optimizer, prompt_ids, verify, generator, *,
     """采集一批回答并更新一次。 / Collect one rollout batch and take exactly one optimizer step.
 
     公式与步骤 / Formula & Steps:
-        1. 每条提示连续复制 G 次，无梯度自回归采样最多 T 步。
-           Repeat each prompt G times in prompt-major order. Sample without gradients for up to T steps.
-           每步按原顺序仅对未结束行前向并抽样，全结束即停。EOS 0 有效，其后补零且掩码为假。
-           Forward and sample only unfinished rows in original order. Stop when none remain.
-           Keep EOS 0; pad later positions to T with zeros and a false mask. Use
-           torch.multinomial(probs, 1, generator=generator).
+        1. 用 generate(..., groups=group_size) 为每条提示采样 G 条回答。
+           Keep the returned ids, mask and old log-probs [B,G,T] fixed during updates.
         2. 评分一次，冻结采样统计量。 / Call verify(ids, mask) once.
            Freeze rollout statistics, including old log-probs recorded at generation time.
-        3. 对固定的提示和回答做一次可微的批量 teacher forcing，保留完整前缀。
-           Replay the fixed prompt plus response in one differentiable batched forward
-           with the full prefix. Position P-1+t predicts response token t.
+        3. 调用 score 回放固定回答。 / Use score for current log-probs without resampling.
         4. 将原始分数作为优势广播到有效位置，不减基线。对 B*G 条回答取平均。
            反传前清梯度，最小化下式并更新一次。
            Broadcast each raw score as its response's advantage without a baseline.
            Average over all B*G responses. Clear gradients before backward and step once:
-           L = -mean_over_responses(score * sum_valid_t log_prob_t).
+           L = -mean_over_responses(reward * sum_valid_t log_prob_t).
 
-    生成与回放 / Generation and replay
-        attention_mask: 布尔左填充掩码 [B,P]，每行至少一个有效词元。回放拼接回答掩码。
-        Pass the left-padding mask extended with valid response positions as
-        attention_mask= to every full forward, sliced to the input width. Reject empty or gapped prompts.
-        先预填充，之后仅输入最新词元，按存活行同步缩减缓存。
-        Cached generation: prefill(ids, mask), then decode(last_ids [N,1], mask, cache)
-        return (next_logits [N,V], cache). Mask covers the whole prefix.
-        On shrinkage use select_cache(cache, local_indices) before decoding. Never cache replay.
+    已提供的工具 / Provided helpers (._rollout)
+        generate 处理左填充、缓存和 EOS；score 回放固定回答，返回可导的逐词元 log-prob。
+        Pass a left-padding bool attention_mask [B,P] to generate and score.
+        generate includes EOS 0 and masks later padding. Use no_grad for frozen scores.
 
     参数与形状 / Args & Shapes:
         - actor: 确定性因果模型，关闭 dropout / deterministic causal model, dropout off; IDs -> logits [N,L,V] (N = current batch size)

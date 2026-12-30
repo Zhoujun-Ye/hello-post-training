@@ -13,6 +13,8 @@ Separate policy drift from rollout engine mismatch before applying PPO clipping 
 
 from torch import Tensor
 
+from ._rollout import generate, score
+
 
 def log_ratio_parts(new: Tensor, old: Tensor, rollout: Tensor, mask: Tensor) -> tuple[Tensor, Tensor]:
     """拆分所选动作的对数概率比。 / Decompose the log ratio for each selected action.
@@ -71,8 +73,8 @@ def off_policy_step(actor, engine, optimizer, prompt_ids, verify, generator, *,
                     attention_mask, max_new_tokens, epochs=2, cap=2., clip_eps=.2):
     """离策略更新。 / Run a corrected rollout and learner update.
     用独立采样引擎生成一次，更新前用训练模型冻结重算一次，每轮重新计分并更新。
-    Left-padded prompts and bool attention_mask [B,P]. Use cached decoding as in 04. Under no_grad sample the engine at temperature 1 with the
-    given generator, active rows only, EOS 0 included then zero padding to T=max_new_tokens.
+    调用 generate 从 engine 采样，用 score 回放。 / Use generate with temperature 1,
+    left-padded prompts and bool attention_mask [B,P]. Use score for actor log-probs.
     Call verify(ids, mask) once for [B] scores, broadcast over valid tokens as advantages.
     Rescore once with the initial actor under no_grad. Freeze both sets of log-probs.
     Each pass rescore with gradients and step on corrected_ppo_loss; never resample.

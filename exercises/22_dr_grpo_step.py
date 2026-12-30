@@ -5,13 +5,15 @@ Tutorial EN: [Chapter 10](../docs/en/part2-post-training/ch10_dapo_drgrpo.md)
 
 概览：组内奖励只减均值，损失按预算长度归一化。
 Overview: Center rewards without rescaling and normalize by the token budget.
-独立实现，不导入其他练习。 / Standalone: do not import other exercises.
+直接调用已导入的工具。 / Use the supplied helpers.
 
 测试 / Test: POSTTRAINLAB_TARGET=exercises bash run-test 22
 """
 
 import torch
 import torch.nn.functional as F
+
+from ._rollout import generate, optimize, score
 
 
 def dr_grpo_step(actor, optimizer, prompt_ids, verify, generator, *,
@@ -21,31 +23,28 @@ def dr_grpo_step(actor, optimizer, prompt_ids, verify, generator, *,
     """采样后用固定回答训练 Dr. GRPO。 / Train Dr. GRPO on a fixed rollout batch.
 
     公式与步骤 / Formula & Steps
-        1. 每条提示连续复制 G 次，无梯度自回归采样最多 T 步。
-           Repeat each prompt G times in prompt-major order. Sample without gradients for up to T steps.
-           每步按原顺序仅对未结束行前向并抽样，全结束即停。EOS 0 有效，其后补零且掩码为假。
-           Forward and sample only unfinished rows in original order. Stop when none remain.
-           Keep EOS 0; pad later positions to T with zeros and a false mask. Use
-           torch.multinomial(probs, 1, generator=generator).
+        1. 用 generate(..., groups=group_size) 为每条提示采样 G 条回答。
+           Keep the returned ids, mask and old log-probs [B,G,T] fixed during updates.
         2. 每批只调用一次验证器。 / Call verify(ids, mask) once per batch on responses [B,G,T].
            组内只减均值。 / Center without scaling: A = score - group mean.
            将回答优势广播到有效词元。 / Broadcast each response advantage to its valid tokens.
-        3. 每个 micro-batch 用完整提示和固定回答做一次可微批量前向，位置 P-1+t 预测回答词元 t。
-           Per micro-batch, teacher-force the fixed prompt + response in one differentiable
-           batched forward. Preserve the full prefix: position P-1+t predicts response token t.
+        3. 调用 score 回放固定回答。 / Use score for current log-probs without resampling.
            按词元对称裁剪，有效增益之和除以固定预算，而非有效词元数。
            Use symmetric token clipping: r = exp(new - old), c = clip(r, 1-clip_eps, 1+clip_eps).
            Loss = -sum_valid(min(r*A, c*A)) / (B*G*T), irrespective of early stops.
         4. 每个 mini-batch 更新一次。 / Step once per mini-batch.
 
-    生成与回放 / Generation and replay
-        attention_mask: 布尔左填充掩码 [B,P]，每行至少一个有效词元。回放拼接回答掩码。
-        Pass the left-padding mask extended with valid response positions as
-        attention_mask= to every full forward, sliced to the input width. Reject empty or gapped prompts.
-        先预填充，之后仅输入最新词元，按存活行同步缩减缓存。
-        Cached generation: prefill(ids, mask), then decode(last_ids [N,1], mask, cache)
-        return (next_logits [N,V], cache). Mask covers the whole prefix.
-        On shrinkage use select_cache(cache, local_indices) before decoding. Never cache replay.
+    已提供的工具 / Provided helpers (._rollout)
+        generate 处理左填充、缓存和 EOS；score 回放固定回答，返回可导的逐词元 log-prob。
+        Pass a left-padding bool attention_mask [B,P] to generate and score.
+        generate includes EOS 0 and masks later padding. Use no_grad for frozen scores.
+
+    分批更新 / Batched updates
+        只需定义 numerator(ix) 返回所选提示的可导损失之和，mass[i] 给出每条提示对分母的贡献。
+        Call optimize(optimizer, numerator, mass, epochs, mini_batch_size,
+        micro_batch_size, shuffle, generator). Both sizes count prompts and must be positive.
+        optimize handles shuffling, gradient accumulation and steps. Supply a scalar loss
+        sum per micro-batch and a per-prompt denominator vector; keep rollout statistics fixed.
 
     分批更新 / Batched updates
         mini_batch_size、micro_batch_size 均为必填正整数，以提示为单位。组不拆散，优势和旧概率固定。

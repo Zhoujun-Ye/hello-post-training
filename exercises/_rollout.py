@@ -1,4 +1,4 @@
-"""Shared model adapters for the CPU training steps; no algorithm-specific objectives."""
+"""练习与参考答案共用的工具，无需实现。 / Ready-to-use helpers, not an exercise."""
 
 import torch
 import torch.nn.functional as F
@@ -15,6 +15,12 @@ def check_prompts(prompts, attention):
 
 @torch.no_grad()
 def generate(model, prompts, attention, horizon, temperature, generator, groups=None):
+    """无梯度采样，返回回答、有效位和旧对数概率。 / Sample without gradients.
+
+    Pass left-padded prompts and a boolean attention mask [B,P]. Returns
+    (ids, mask, old_log_probs) of shape [B,T] or [B,groups,T] for T=horizon.
+    EOS 0 counts as valid; subsequent padding is masked and zeroed.
+    """
     check_prompts(prompts, attention)
     batch, width = prompts.shape
     if groups is not None:
@@ -49,7 +55,11 @@ def generate(model, prompts, attention, horizon, temperature, generator, groups=
 
 
 def replay(model, prompts, attention, ids, mask, *, final=False):
-    """Align causal outputs with response tokens; optionally include the next value."""
+    """对齐回答位置，保留梯度。 / Return raw model outputs aligned to responses.
+
+    Groups flatten into the batch dimension. Use final=True for T+1 critic
+    values, including the value after the last token, instead of T outputs.
+    """
     width = prompts.size(1)
     if ids.ndim == 3:
         prompts = prompts.repeat_interleave(ids.size(1), 0)
@@ -61,6 +71,11 @@ def replay(model, prompts, attention, ids, mask, *, final=False):
 
 
 def score(model, prompts, attention, ids, mask, temperature):
+    """回放固定回答，返回逐词元对数概率。 / Rescore selected tokens at temperature.
+
+    Output matches ids, with zeros outside mask. Use torch.no_grad() for
+    frozen scores; by default gradients flow through the model.
+    """
     logits = replay(model, prompts, attention, ids, mask) / temperature
     logits = logits.masked_fill(~mask.reshape(*logits.shape[:2], 1), 0)
     selected = logits.log_softmax(-1).gather(-1, ids.reshape(*logits.shape[:2], 1))
@@ -68,7 +83,13 @@ def score(model, prompts, attention, ids, mask, temperature):
 
 
 def optimize(optimizer, numerator, mass, epochs, mini, micro, shuffle, generator):
-    """Accumulate summed losses against one denominator per prompt mini-batch."""
+    """按提示分批并累积梯度。 / Run updates and return detached epoch losses.
+
+    numerator(ix) returns a differentiable scalar sum for prompt indices ix.
+    mass[i] is prompt i's contribution to the denominator. Each mini-batch
+    takes one step, dividing all micro-batch sums by the same mini-batch mass.
+    Each epoch reports the sum of pre-step numerators divided by total mass.
+    """
     if any(not isinstance(x, int) or x < 1 for x in (mini, micro)):
         raise ValueError("Expected positive batch sizes")
     if not len(mass):
